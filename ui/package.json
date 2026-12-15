@@ -5,7 +5,10 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --proxy-config proxy.conf.json --host 127.0.0.1 --port 4200",
-    "build": "ng build --base-href /audit-manager-ui/"
+    "build": "node ng-build.cjs"
+  },
+  "engines": {
+    "node": "^18.19.1 || ^20.11.1 || >=22"
   },
   "dependencies": {
     "@angular/common": "^19.2.14",

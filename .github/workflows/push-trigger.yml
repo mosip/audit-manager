@@ -77,6 +77,8 @@ jobs:
     with:
       SERVICE_LOCATION: ui
       BUILD_ARTIFACT: audit-manager-ui
+      # Angular 19 needs ^18.19.1, ^20.11.1 or >=22 (kattu default is 16).
+      NODE_VERSION: '20'
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 

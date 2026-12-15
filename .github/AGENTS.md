@@ -2,7 +2,7 @@
 
 ```
 workflows/
-├── push-trigger.yml         npm-build ui · docker api+ui
+├── push-trigger.yml         npm-build ui Node 20 · docker api+ui
 ├── chart-lint-publish.yml   helm/**
 ├── db-test.yml
 ├── use-pr-linker.yml
