@@ -72,6 +72,37 @@ jobs:
       RELEASE_DOCKER_HUB: ${{ secrets.RELEASE_DOCKER_HUB }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 
+  build-audit-manager-ui:
+    uses: mosip/kattu/.github/workflows/npm-build.yml@develop
+    with:
+      SERVICE_LOCATION: ui
+      BUILD_ARTIFACT: audit-manager-ui
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+
+  build-docker-audit-manager-ui:
+    needs: build-audit-manager-ui
+    strategy:
+      matrix:
+        include:
+          - SERVICE_LOCATION: 'ui'
+            SERVICE_NAME: 'audit-manager-ui'
+            NPM_BUILD: true
+            BUILD_ARTIFACT: 'audit-manager-ui'
+      fail-fast: false
+    name: ${{ matrix.SERVICE_NAME }}
+    uses: mosip/kattu/.github/workflows/docker-build.yml@master
+    with:
+      SERVICE_LOCATION: ${{ matrix.SERVICE_LOCATION }}
+      SERVICE_NAME: ${{ matrix.SERVICE_NAME }}
+      NPM_BUILD: ${{ matrix.NPM_BUILD }}
+      BUILD_ARTIFACT: ${{ matrix.BUILD_ARTIFACT }}
+    secrets:
+      DEV_NAMESPACE_DOCKER_HUB: ${{ secrets.DEV_NAMESPACE_DOCKER_HUB }}
+      ACTOR_DOCKER_HUB: ${{ secrets.ACTOR_DOCKER_HUB }}
+      RELEASE_DOCKER_HUB: ${{ secrets.RELEASE_DOCKER_HUB }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+
   sonar_analysis:
     needs: build-maven-audit-manager
     if: "${{  github.event_name != 'pull_request' }}"

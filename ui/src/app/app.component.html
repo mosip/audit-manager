@@ -1,0 +1,252 @@
+<header class="toolbar">
+  <a href="./" class="logo-link">
+    <img src="assets/mosip-logo-white.png" alt="MOSIP logo" class="logo" />
+  </a>
+  <nav class="nav-list">
+    <span class="nav active">Dashboard</span>
+    <a class="nav" [href]="apiDocsUrl" target="_blank" rel="noopener">API docs</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="brand">Audit Manager</span>
+</header>
+
+<main class="main dashboard-body">
+  <div class="heading-row">
+    <h1 class="heading">Audit explorer</h1>
+    <span class="spacer"></span>
+    <span class="muted" *ngIf="lastRefresh">Updated {{ lastRefresh }}</span>
+  </div>
+
+  <section class="filters card">
+    <div class="presets">
+      <button type="button" class="chip" (click)="setRange(1)">Last 1h</button>
+      <button type="button" class="chip" (click)="setRange(6)">Last 6h</button>
+      <button type="button" class="chip" (click)="setRange(24)">Last 24h</button>
+      <button type="button" class="chip" (click)="setRange(168)">Last 7d</button>
+    </div>
+    <label>From
+      <input type="datetime-local" step="1" [(ngModel)]="from" />
+    </label>
+    <label>To
+      <input type="datetime-local" step="1" [(ngModel)]="to" />
+    </label>
+    <label>Event type
+      <input type="text" [(ngModel)]="eventType" placeholder="USER / SYSTEM" />
+    </label>
+    <label>Application
+      <input type="text" [(ngModel)]="applicationId" placeholder="app id" />
+    </label>
+    <label>Refresh
+      <select [(ngModel)]="refreshSec" (ngModelChange)="onRefreshChange()">
+        <option [ngValue]="0">Off</option>
+        <option [ngValue]="10">10s</option>
+        <option [ngValue]="30">30s</option>
+        <option [ngValue]="60">1m</option>
+      </select>
+    </label>
+    <label>Authorization
+      <input type="password" [(ngModel)]="token" placeholder="Bearer token (optional)" autocomplete="off" />
+    </label>
+    <button class="btn" type="button" (click)="apply()">Apply</button>
+    <button class="btn-outline" type="button" (click)="resetFilters()">Reset</button>
+  </section>
+
+  <p class="error" *ngIf="error">{{ error }}</p>
+  <p class="muted" *ngIf="loading">Loading…</p>
+
+  <section class="kpis">
+    <article class="card kpi">
+      <span class="kpi-label">Events in window</span>
+      <span class="kpi-value">{{ total }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">Event types</span>
+      <span class="kpi-value">{{ byEventType.length }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">Applications</span>
+      <span class="kpi-value">{{ byApplication.length }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">Modules</span>
+      <span class="kpi-value">{{ byModule.length }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">Table rows</span>
+      <span class="kpi-value">{{ tableTotal }}</span>
+    </article>
+  </section>
+
+  <section class="card chart-card">
+    <h2>Volume by hour</h2>
+    <svg *ngIf="byHour.length; else emptyHour" viewBox="0 0 800 160" class="chart" preserveAspectRatio="none">
+      <path [attr.d]="chartPath()" class="area"></path>
+      <path [attr.d]="chartLine()" class="line"></path>
+    </svg>
+    <div class="chart-axis" *ngIf="byHour.length">
+      <span *ngFor="let item of byHour">{{ hourLabel(item.name) }}</span>
+    </div>
+    <ng-template #emptyHour><p class="muted">No volume in this range.</p></ng-template>
+  </section>
+
+  <section class="grid app-charts">
+    <article class="card">
+      <h2>Events by application</h2>
+      <p class="muted hint">Click a bar to open that application's events.</p>
+      <svg *ngIf="byApplication.length; else emptyAppChart" viewBox="0 0 800 220" class="chart columns" preserveAspectRatio="xMidYMid meet">
+        <g *ngFor="let col of appColumns()" (click)="filterApp(col.item.name)" class="hit">
+          <rect [attr.x]="col.x" [attr.y]="col.y" [attr.width]="col.w" [attr.height]="col.h"
+            [attr.fill]="col.color" [class.active]="selectedApp?.name === col.item.name" />
+          <text [attr.x]="col.labelX" [attr.y]="col.y - 6" text-anchor="middle" class="col-count">{{ col.item.count }}</text>
+          <text [attr.x]="col.labelX" y="210" text-anchor="middle" class="col-label">{{ col.item.name }}</text>
+        </g>
+      </svg>
+      <ng-template #emptyAppChart><p class="muted">No applications in this range.</p></ng-template>
+    </article>
+    <article class="card donut-card">
+      <h2>Share by event type</h2>
+      <p class="muted hint">Click a slice to filter the table.</p>
+      <div class="donut-wrap" *ngIf="byEventType.length; else emptyDonut">
+        <svg viewBox="0 0 220 220" class="donut">
+          <path *ngFor="let slice of typeDonut()" [attr.d]="slice.d" [attr.fill]="slice.color"
+            class="hit" fill-rule="evenodd" (click)="filterType(slice.item.name)"
+            [class.active]="eventType === slice.item.name">
+            <title>{{ slice.item.name }} · {{ slice.item.count }}</title>
+          </path>
+        </svg>
+        <ul class="legend">
+          <li *ngFor="let item of byEventType; let i = index">
+            <button type="button" class="legend-btn" (click)="filterType(item.name)">
+              <span class="swatch" [style.background]="appColor(i)"></span>
+              <span class="bar-label">{{ item.name }}</span>
+              <span class="bar-count">{{ item.count }} · {{ typeShare(item.count) }}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+      <ng-template #emptyDonut><p class="muted">No event types in this range.</p></ng-template>
+    </article>
+  </section>
+
+  <section class="card" id="app-detail" *ngIf="selectedApp">
+    <div class="heading-row">
+      <h2>Application · {{ selectedApp.name }}</h2>
+      <span class="spacer"></span>
+      <button class="btn-outline small" type="button" (click)="resetFilters()">Clear</button>
+    </div>
+    <div class="kpis">
+      <article class="kpi">
+        <span class="kpi-label">Events</span>
+        <span class="kpi-value">{{ selectedApp.count }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Share</span>
+        <span class="kpi-value">{{ appShare(selectedApp.count) }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">In table</span>
+        <span class="kpi-value">{{ tableTotal }}</span>
+      </article>
+    </div>
+    <h2>Event types in this app</h2>
+    <div class="bars" *ngIf="appTypes().length; else emptyAppTypes">
+      <button class="bar-row" type="button" *ngFor="let item of appTypes()" (click)="filterType(item.name)">
+        <span class="bar-label">{{ item.name }}</span>
+        <span class="bar type" [style.width]="barWidth(item.count, appTypes())"></span>
+        <span class="bar-count">{{ item.count }}</span>
+      </button>
+    </div>
+    <ng-template #emptyAppTypes><p class="muted">No events for this application in the table.</p></ng-template>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <h2>By module</h2>
+      <div class="bars" *ngIf="byModule.length; else emptyModule">
+        <div class="bar-row" *ngFor="let item of byModule">
+          <span class="bar-label">{{ item.name }}</span>
+          <span class="bar type" [style.width]="barWidth(item.count, byModule)"></span>
+          <span class="bar-count">{{ item.count }}</span>
+        </div>
+      </div>
+      <ng-template #emptyModule><p class="muted">No modules in this range.</p></ng-template>
+    </article>
+    <article class="card">
+      <h2>By event name</h2>
+      <div class="bars" *ngIf="byEventName.length; else emptyName">
+        <div class="bar-row" *ngFor="let item of byEventName">
+          <span class="bar-label">{{ item.name }}</span>
+          <span class="bar app" [style.width]="barWidth(item.count, byEventName)"></span>
+          <span class="bar-count">{{ item.count }}</span>
+        </div>
+      </div>
+      <ng-template #emptyName><p class="muted">No event names in this range.</p></ng-template>
+    </article>
+  </section>
+
+  <section class="card" id="events">
+    <div class="heading-row table-tools">
+      <h2>Latest events <span *ngIf="applicationId">· {{ applicationId }}</span></h2>
+      <span class="spacer"></span>
+      <label class="table-search">Search
+        <input type="search" [(ngModel)]="q" (ngModelChange)="onQueryInput()" (keyup.enter)="applyQuery()"
+          placeholder="event, app, user, host…" />
+      </label>
+      <label class="table-size">Rows
+        <select [(ngModel)]="size" (ngModelChange)="onSizeChange()">
+          <option *ngFor="let n of pageSizes" [ngValue]="n">{{ n }}</option>
+        </select>
+      </label>
+      <span class="muted">Page {{ page + 1 }} · {{ tableTotal }} total</span>
+      <button class="btn-outline small" type="button" (click)="prevPage()" [disabled]="page === 0">Prev</button>
+      <button class="btn-outline small" type="button" (click)="nextPage()" [disabled]="(page + 1) * size >= tableTotal">Next</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Type</th>
+            <th>Event</th>
+            <th>App</th>
+            <th>Module</th>
+            <th>User</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let e of events" (click)="selected = e" [class.selected]="selected?.logId === e.logId">
+            <td>{{ formatTime(e.logDtimes) }}</td>
+            <td>{{ e.eventType }}</td>
+            <td>{{ e.eventName }}</td>
+            <td>{{ e.applicationName || e.applicationId }}</td>
+            <td>{{ e.moduleName }}</td>
+            <td>{{ e.sessionUserId }}</td>
+            <td>{{ e.description }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="muted" *ngIf="!events.length">{{ q.trim() ? 'No matching events.' : 'No events. POST /v1/auditmanager/audits then Apply.' }}</p>
+    </div>
+    <aside class="detail" *ngIf="selected">
+      <h2>Event {{ selected.logId }}</h2>
+      <dl>
+        <dt>Time</dt><dd>{{ formatTime(selected.logDtimes) }}</dd>
+        <dt>Type</dt><dd>{{ selected.eventType }} · {{ selected.eventName }}</dd>
+        <dt>App</dt><dd>{{ selected.applicationName || selected.applicationId }}</dd>
+        <dt>Module</dt><dd>{{ selected.moduleName }}</dd>
+        <dt>User</dt><dd>{{ selected.sessionUserId }}</dd>
+        <dt>Host</dt><dd>{{ selected.hostName }}</dd>
+        <dt>Created by</dt><dd>{{ selected.createdBy }}</dd>
+        <dt>Description</dt><dd>{{ selected.description }}</dd>
+      </dl>
+    </aside>
+  </section>
+</main>
+
+<footer class="main-footer">
+  <p>
+    <img src="assets/mosip-logo-black.png" alt="MOSIP logo" class="footer-logo" />
+    <span class="version-txt"><strong>Audit Manager UI version: {{ appVersion }}</strong></span>
+  </p>
+</footer>

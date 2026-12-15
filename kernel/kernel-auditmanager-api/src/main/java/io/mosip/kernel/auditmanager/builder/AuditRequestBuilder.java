@@ -7,23 +7,22 @@ import org.springframework.stereotype.Service;
 import io.mosip.kernel.auditmanager.request.AuditRequestDto;
 
 /**
- * The Audit request builder class is used to create new {@link AuditRequestDto}
- * with all required fields
- * 
+ * Fluent builder that populates a single {@link AuditRequestDto} instance.
+ * Call {@link #build()} last; the same builder is not reset after build.
+ *
  * @author Dharmesh Khandelwal
  * @since 1.0.0
- *
  */
 @Service
 public class AuditRequestBuilder {
 
 	/**
-	 * The {@link AuditRequestDto} instance
+	 * Mutable request filled by the setters; returned by {@link #build()}.
 	 */
 	private AuditRequestDto auditRequest = null;
 
 	/**
-	 * Instantiate a new {@link AuditRequestDto}
+	 * Starts a new empty {@link AuditRequestDto}.
 	 */
 	public AuditRequestBuilder() {
 		auditRequest = new AuditRequestDto();

@@ -1,8 +1,7 @@
 package io.mosip.kernel.auditmanager.config;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -12,52 +11,48 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
-import io.swagger.v3.oas.models.security.SecurityRequirement;
-import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 
 /**
- * Springdoc OpenAPI / Swagger UI configuration.
- * Authorize button uses header apiKey {@code Authorization} (same as
- * kernel-auth-service / kernel-notification-service / bio-converter).
+ * Springdoc OpenAPI / Swagger UI (kernel-config-server layout: {@code openapi.*}
+ * info and servers). No Authorize button — {@code @PreAuthorize} on
+ * {@code POST /audits} is commented out, so Try-it-out needs no token.
  */
 @Configuration
 public class SwaggerConfig {
 
-	/**
-	 * Scheme name shown by Swagger UI as Authorize.
-	 */
-	public static final String AUTHORIZATION_SCHEME = "Authorization";
+	/** Logger reserved for this configuration class. */
+	private static final Logger logger = LoggerFactory.getLogger(SwaggerConfig.class);
 
+	/** Bound {@code openapi.info}, {@code openapi.service.servers}, {@code openapi.group}. */
 	@Autowired
 	private OpenApiProperties openApiProperties;
 
+	/**
+	 * Root OpenAPI document: title, license, and servers from properties.
+	 *
+	 * @return OpenAPI model consumed by Springdoc
+	 */
 	@Bean
 	public OpenAPI openApi() {
-		List<Server> servers = openApiProperties.getService().getServers().stream()
-				.map(server -> new Server().description(server.getDescription()).url(server.getUrl()))
-				.collect(Collectors.toList());
-
-		return new OpenAPI()
-				.components(new Components().addSecuritySchemes(AUTHORIZATION_SCHEME, authorizationApiKey()))
-				.addSecurityItem(new SecurityRequirement().addList(AUTHORIZATION_SCHEME))
+		OpenAPI api = new OpenAPI().components(new Components())
 				.info(new Info().title(openApiProperties.getInfo().getTitle())
 						.version(openApiProperties.getInfo().getVersion())
 						.description(openApiProperties.getInfo().getDescription())
 						.license(new License().name(openApiProperties.getInfo().getLicense().getName())
-								.url(openApiProperties.getInfo().getLicense().getUrl())))
-				.servers(servers);
+								.url(openApiProperties.getInfo().getLicense().getUrl())));
+
+		openApiProperties.getService().getServers().forEach(server -> api
+				.addServersItem(new Server().description(server.getDescription()).url(server.getUrl())));
+		logger.info("swagger open api bean is ready");
+		return api;
 	}
 
 	/**
-	 * Header apiKey named {@code Authorization} so Swagger UI shows Authorize
-	 * (paste {@code Bearer <token>} or the raw token as used by the gateway/adapter).
+	 * Single Swagger document for {@code openapi.group.paths} (typically {@code /**}).
+	 *
+	 * @return grouped OpenAPI definition
 	 */
-	private static SecurityScheme authorizationApiKey() {
-		return new SecurityScheme().type(SecurityScheme.Type.APIKEY).in(SecurityScheme.In.HEADER)
-				.name(AUTHORIZATION_SCHEME);
-	}
-
 	@Bean
 	public GroupedOpenApi groupedOpenApi() {
 		return GroupedOpenApi.builder().group(openApiProperties.getGroup().getName())

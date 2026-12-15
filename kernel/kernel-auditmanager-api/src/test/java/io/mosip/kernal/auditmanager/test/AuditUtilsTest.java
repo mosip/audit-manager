@@ -45,6 +45,13 @@ public class AuditUtilsTest {
 	}
 
 	@Test(expected = AuditManagerException.class)
+	public void eventIdNull() {
+		AuditRequestDto dto = valid();
+		dto.setEventId(null);
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
 	public void eventIdEmpty() {
 		AuditRequestDto dto = valid();
 		dto.setEventId("");
@@ -66,9 +73,23 @@ public class AuditUtilsTest {
 	}
 
 	@Test(expected = AuditManagerException.class)
+	public void eventNameEmpty() {
+		AuditRequestDto dto = valid();
+		dto.setEventName("");
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
 	public void eventNameTooLong() {
 		AuditRequestDto dto = valid();
 		dto.setEventName("x".repeat(129));
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
+	public void eventTypeNull() {
+		AuditRequestDto dto = valid();
+		dto.setEventType(null);
 		AuditUtils.validateAuditRequestDto(dto);
 	}
 
@@ -94,6 +115,13 @@ public class AuditUtilsTest {
 	}
 
 	@Test(expected = AuditManagerException.class)
+	public void hostNameNull() {
+		AuditRequestDto dto = valid();
+		dto.setHostName(null);
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
 	public void hostNameEmpty() {
 		AuditRequestDto dto = valid();
 		dto.setHostName("");
@@ -104,6 +132,13 @@ public class AuditUtilsTest {
 	public void hostNameTooLong() {
 		AuditRequestDto dto = valid();
 		dto.setHostName("x".repeat(129));
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
+	public void hostIpNull() {
+		AuditRequestDto dto = valid();
+		dto.setHostIp(null);
 		AuditUtils.validateAuditRequestDto(dto);
 	}
 
@@ -122,6 +157,13 @@ public class AuditUtilsTest {
 	}
 
 	@Test(expected = AuditManagerException.class)
+	public void applicationIdNull() {
+		AuditRequestDto dto = valid();
+		dto.setApplicationId(null);
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
 	public void applicationIdEmpty() {
 		AuditRequestDto dto = valid();
 		dto.setApplicationId("");
@@ -132,6 +174,13 @@ public class AuditUtilsTest {
 	public void applicationIdTooLong() {
 		AuditRequestDto dto = valid();
 		dto.setApplicationId("x".repeat(65));
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
+	public void applicationNameNull() {
+		AuditRequestDto dto = valid();
+		dto.setApplicationName(null);
 		AuditUtils.validateAuditRequestDto(dto);
 	}
 
@@ -150,6 +199,13 @@ public class AuditUtilsTest {
 	}
 
 	@Test(expected = AuditManagerException.class)
+	public void sessionUserIdNull() {
+		AuditRequestDto dto = valid();
+		dto.setSessionUserId(null);
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
 	public void sessionUserIdEmpty() {
 		AuditRequestDto dto = valid();
 		dto.setSessionUserId("");
@@ -160,6 +216,13 @@ public class AuditUtilsTest {
 	public void sessionUserIdTooLong() {
 		AuditRequestDto dto = valid();
 		dto.setSessionUserId("x".repeat(257));
+		AuditUtils.validateAuditRequestDto(dto);
+	}
+
+	@Test(expected = AuditManagerException.class)
+	public void createdByNull() {
+		AuditRequestDto dto = valid();
+		dto.setCreatedBy(null);
 		AuditUtils.validateAuditRequestDto(dto);
 	}
 

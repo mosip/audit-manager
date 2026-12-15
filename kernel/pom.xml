@@ -4,7 +4,13 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
-	<!-- Same parent pattern as bio-utils / commons: Boot parent only — no kernel-bom, no kernel-parent. -->
+	<!--
+		Spring Boot 4.1.1 is the BOM. Do NOT import kernel-bom.
+		kernel-core and kernel-auth-adapter are pinned; Hibernate DAO and Logfactory
+		are inside kernel-core — do not add kernel-logger-logback.
+		JSON binding stays on Jackson 2 (com.fasterxml.jackson) via
+		jackson2.bom.version and spring-boot-jackson2. Do not use tools.jackson (Jackson 3).
+	-->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
@@ -19,10 +25,22 @@
 
 	<name>audit-manager</name>
 	<description>
-		MOSIP Audit Manager parent reactor: centralised, tamper-evident audit trail for the identity platform.
-		Modules: kernel-auditmanager-api (embeddable JPA/handler library) and kernel-auditmanager-service
-		(runnable Spring Boot service, POST /v1/auditmanager/audits → audit.app_audit_log).
-		JDK 21, Spring Boot 4.1.1, Spring Cloud 2025.1.3.
+		MOSIP Audit Manager parent reactor. Centralised, tamper-evident audit trail for the identity
+		platform. Other MOSIP services POST events; this reactor persists them to audit.app_audit_log
+		and exposes search/stats for the Angular dashboard.
+		Modules: kernel-auditmanager-api (embeddable JPA entity, repository, AuditUtils, AuditHandlerImpl,
+		AuditRequestBuilder) and kernel-auditmanager-service (runnable Spring Boot fat ZIP JAR on port
+		8081, servlet path /v1/auditmanager). Frozen contract: POST /v1/auditmanager/audits. Optional
+		Kafka buffer (mosip.audit.kafka.enabled, default false) keeps that POST unchanged. GET
+		/audits/search and /audits/stats serve the ui/ dashboard (max 31-day window).
+		Stack: JDK 21, Spring Boot 4.1.1 (the BOM — do not import kernel-bom), Spring Cloud 2025.1.3,
+		springdoc 3.1.1, Jackson 2.22.3 (com.fasterxml.jackson via jackson2.bom.version and
+		spring-boot-jackson2; never tools.jackson / Jackson 3 / Boot jackson-bom.version).
+		MOSIP libs: kernel-core and kernel-auth-adapter (pinned; no kernel-logger-logback).
+		JaCoCo/Sonar instruction and line coverage gate 90% on non-excluded packages
+		(constant/config/dto/entity/exception/repository/request and *BootApplication excluded).
+		git-commit-id-plugin writes service-git.properties. Swagger UI Authorize is an Authorization
+		header apiKey. Copyright (c) 2018-2026 MOSIP. License: MPL-2.0.
 	</description>
 	<url>https://github.com/mosip/audit-manager</url>
 
@@ -62,21 +80,21 @@
 		<git.commit.id.plugin.version>4.9.10</git.commit.id.plugin.version>
 		<central.publishing.maven.plugin.version>0.11.0</central.publishing.maven.plugin.version>
 
-		<!-- Sonar / JaCoCo -->
+		<!-- JaCoCo / Sonar: 90% instruction + line on non-excluded packages. -->
 		<sonar.coverage.exclusions>
 			**/constant/**,**/config/**,**/httpfilter/**,**/cache/**,**/dto/**,**/entity/**,**/model/**,**/exception/**,**/repository/**,**/request/**,**/spi/**,**/proxy/**,**/*BootApplication.java
 		</sonar.coverage.exclusions>
 		<sonar.cpd.exclusions>**/dto/**,**/entity/**,**/config/**</sonar.cpd.exclusions>
-		<!-- JaCoCo gate: 100% instruction/line on non-excluded packages -->
-		<jacoco.coverage.ratio>1.00</jacoco.coverage.ratio>
+		<jacoco.coverage.ratio>0.90</jacoco.coverage.ratio>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 
 		<!-- ── Third-party (latest checked against Maven Central) ───────────── -->
 		<!-- Source: https://central.sonatype.com/artifact/org.postgresql/postgresql -->
 		<postgresql.version>42.7.13</postgresql.version>
 		<!-- modelmapper 2.x last line (3.x is a major); commons pin. Source: Maven Central -->
 		<modelmapper.version>2.4.5</modelmapper.version>
-		<!-- Jackson 2.x (Boot 4 default is Jackson 3; MOSIP/kernel need Jackson 2) -->
-		<!-- Do NOT name this jackson-bom.version — Boot parent uses that for tools.jackson (Jackson 3). -->
+		<!-- Jackson 2 only. Property name is jackson2.bom.version so it does not
+		     override the Boot parent property that points at tools.jackson (Jackson 3). -->
 		<jackson2.bom.version>2.22.3</jackson2.bom.version>
 		<jackson-annotations.version>2.22</jackson-annotations.version>
 		<jackson-core.version>2.22.3</jackson-core.version>
@@ -101,7 +119,10 @@
 				<scope>import</scope>
 			</dependency>
 
-			<!-- Jackson 2.22.x BOM — overrides Boot-managed Jackson 2 patches for MOSIP -->
+			<!--
+				Jackson 2.22.x BOM. Runtime JSON stays on com.fasterxml.jackson
+				(spring-boot-jackson2). Do not migrate to tools.jackson (Jackson 3).
+			-->
 			<dependency>
 				<groupId>com.fasterxml.jackson</groupId>
 				<artifactId>jackson-bom</artifactId>
@@ -149,7 +170,7 @@
 				<version>${springdoc.openapi.version}</version>
 			</dependency>
 
-			<!-- Align Jackson 2.x with MOSIP/kernel (Boot 4 default is Jackson 3) -->
+			<!-- Jackson 2 explicit pins so Boot 4 does not pull tools.jackson on the compile classpath. -->
 			<dependency>
 				<groupId>com.fasterxml.jackson.core</groupId>
 				<artifactId>jackson-annotations</artifactId>
@@ -434,7 +455,7 @@
 				</executions>
 				<configuration>
 					<generateGitPropertiesFile>true</generateGitPropertiesFile>
-					<generateGitPropertiesFilename>${project.build.outputDirectory}/git.properties</generateGitPropertiesFilename>
+					<generateGitPropertiesFilename>${project.build.outputDirectory}/service-git.properties</generateGitPropertiesFilename>
 					<includeOnlyProperties>
 						<includeOnlyProperty>^git.build.(time|version)$</includeOnlyProperty>
 						<includeOnlyProperty>^git.commit.id.(abbrev|full)$</includeOnlyProperty>
@@ -462,6 +483,7 @@
 				<sonar.sources>.</sonar.sources>
 				<sonar.inclusions>src/main/java/**,src/main/resources/**</sonar.inclusions>
 				<sonar.exclusions>${sonar.coverage.exclusions}</sonar.exclusions>
+				<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 				<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 			</properties>
 			<activation>

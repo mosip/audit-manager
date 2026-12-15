@@ -14,11 +14,15 @@
 	<version>1.4.1-SNAPSHOT</version>
 	<name>kernel-auditmanager-api</name>
 	<description>
-		Embeddable MOSIP audit library: JPA entity (audit.app_audit_log), AuditRepository,
-		AuditRequestDto / AuditRequestBuilder, AuditUtils validation, and AuditHandlerImpl
-		(persists validated events). Consume from other MOSIP services for in-process auditing,
-		or transitively via kernel-auditmanager-service. JDK 21, Spring Boot 4.1.1, no kernel-bom.
-		Depends on kernel-core.
+		Embeddable MOSIP audit library consumed by kernel-auditmanager-service and by other MOSIP
+		modules that persist events in-process. Ships the JPA entity mapped to audit.app_audit_log,
+		AuditRepository, AuditRequestDto (Jackson 2 @JsonFormat UTC timestamp), fluent
+		AuditRequestBuilder, AuditUtils field validation (KER-AUD-001/002), and AuditHandlerImpl
+		(validate then AuditRepository.save). Not a runnable service — no spring-boot:repackage.
+		Stack: JDK 21, Spring Boot 4.1.1 starters (data-jpa, validation), no kernel-bom,
+		Jackson 2 (com.fasterxml.jackson; do not move to Jackson 3). Depends on kernel-core.
+		JaCoCo/Sonar 90% on non-excluded packages. git-commit-id-plugin writes
+		service-git.properties. Copyright (c) 2018-2026 MOSIP. License: MPL-2.0.
 	</description>
 	<url>https://github.com/mosip/audit-manager</url>
 
@@ -97,6 +101,8 @@
 				<groupId>pl.project13.maven</groupId>
 				<artifactId>git-commit-id-plugin</artifactId>
 				<configuration>
+					<generateGitPropertiesFile>true</generateGitPropertiesFile>
+					<generateGitPropertiesFilename>${project.build.outputDirectory}/service-git.properties</generateGitPropertiesFilename>
 					<dotGitDirectory>${project.basedir}/../../.git</dotGitDirectory>
 				</configuration>
 			</plugin>

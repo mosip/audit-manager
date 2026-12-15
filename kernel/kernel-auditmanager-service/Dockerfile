@@ -68,7 +68,7 @@ USER ${container_user_uid}:${container_user_gid}
 
 EXPOSE 8081
 
-# JVM GC / heap: use run-local.* or Helm JDK_JAVA_OPTIONS. Shell form so ${*_env} expands at start.
+# JVM GC / heap: use kernel/local-dev-setup/run-local.* or Helm JDK_JAVA_OPTIONS. Shell form so ${*_env} expands at start.
 CMD java -Dfile.encoding=UTF-8 \
     -Dloader.path="${loader_path_env}" \
     -Dspring.cloud.config.label="${spring_config_label_env}" \

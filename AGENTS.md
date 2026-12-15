@@ -1,22 +1,25 @@
 # audit-manager
 
-Audit trail · **JDK21 · Boot4.1.1 · Cloud2025.1.3 · no kernel-bom.** Load only the nested `AGENTS.md` for the folder you edit.
+Audit trail · JDK21 · Boot4.1.1 · Cloud2025.1.3
 
 ```
-audit-manager/
-├── kernel/                    # reactor — see kernel/AGENTS.md
-│   ├── kernel-auditmanager-api/
-│   └── kernel-auditmanager-service/   # :8081 /v1/auditmanager · run-local.* · Dockerfile
-├── db_scripts/mosip_audit/    # PostgreSQL DDL
-├── db_upgrade_scripts/
-├── helm/auditmanager/         # chart
-├── deploy/                    # install.sh · NS=kernel
-├── licenses/ · NOTICE · LICENSE
-└── README.md                  # how-to (prefer over expanding this file)
+.
+├── kernel/                 Java reactor — kernel/AGENTS.md
+│   └── local-dev-setup/    Kafka Docker + host JVM — kernel/local-dev-setup/AGENTS.md
+├── ui/                     Angular :4200
+├── helm/                   service + UI charts
+├── deploy/                 NS=kernel
+├── db_scripts/             schema audit
+├── db_upgrade_scripts/     one-version hops
+├── .github/                CI
+├── licenses/               3rd-party texts
+└── api-docs/               swagger yml
 ```
 
-**Prereq:** `../commons/kernel` → `kernel-core` · `kernel-auth-adapter` **1.4.1-SNAPSHOT**
+`cd kernel && mvn clean install "-Dgpg.skip=true"`
+`cd kernel/local-dev-setup` `run-local.bat|sh` `init|start|smoke|stop|test|all|docker` · `:8081` `/v1/auditmanager`
 
-**Build/run:** `cd kernel && mvn clean install "-Dgpg.skip=true"` · `run-local.bat|sh` `init|start|smoke|stop|test|all|docker`
+work: 1 folder → that `AGENTS.md` → Grep/Glob → short read → answer
+no: subagents · walks · README LICENSE NOTICE THIRD-PARTY* target/ .local logs node_modules dist
 
-**Rules:** one folder · Grep/Glob · skip `target/` · pins **1.4.1-SNAPSHOT** · no `kernel-bom`/`kernel-logger-logback` · Jackson2 via `jackson2.bom.version`(**2.22.3**) never Boot `jackson-bom.version` · freeze `POST /v1/auditmanager/audits` · JaCoCo**=100%** (excl constant/config/dto/entity/exception/repository/*BootApplication) · GC flags only in `run-local.*` not Dockerfile
+freeze: `POST /v1/auditmanager/audits` · `jackson2.bom.version` 2.22.3 · `spring-boot-jackson2` · no `kernel-bom` · no `kernel-logger-logback` · JaCoCo ≥90% · `service-git.properties` · GC only in `kernel/local-dev-setup/run-local.*`

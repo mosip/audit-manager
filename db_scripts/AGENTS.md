@@ -1,8 +1,11 @@
-# db_scripts
+# db_scripts/
 
 ```
-mosip_audit/     # DDL · schema AUDIT · table app_audit_log
-db_upgrade_scripts/   # versioned upgrades
+mosip_audit/
+├── deploy.sh
+├── db.sql · role_dbuser.sql · grants.sql
+├── ddl.sql · ddl/audit-app_audit_log.sql
+└── drop_db.sql · drop_role.sql
 ```
 
-Prod: PostgreSQL · service `ddl-auto=none`. Local/test: H2 · profile `local`.
+table `audit.app_audit_log` · prod PostgreSQL `ddl-auto=none` · local H2

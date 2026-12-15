@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# kernel-auditmanager-service local runner — Linux, macOS, Windows Git Bash/MSYS.
-# Windows cmd: use run-local.bat (standalone).
+# Host JVM for kernel-auditmanager-service. Run from kernel/local-dev-setup.
+# Docker Kafka: ./run-local-stack.sh up
 #
-#   ./run-local.sh init | start | smoke | stop | test | all | docker
+#   ./run-local.sh init | start | smoke | stop | test | all | docker | up | down | wipe | kafka-smoke
 # Optional: SPRING_CLOUD_CONFIG_URI SPRING_CLOUD_CONFIG_LABEL PORT JDK_JAVA_OPTIONS
-#           loader_path_env SPRING_PROFILES_ACTIVE IMAGE
+#           loader_path_env SPRING_PROFILES_ACTIVE IMAGE MOSIP_AUDIT_KAFKA_ENABLED
 set -euo pipefail
 
-MODULE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOCAL_DIR="${MODULE_DIR}/.local"
+SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REACTOR_DIR="$(cd "${SETUP_DIR}/.." && pwd)"
+MODULE_DIR="$(cd "${SETUP_DIR}/../kernel-auditmanager-service" && pwd)"
+LOCAL_DIR="${SETUP_DIR}/.local"
 LOG_DIR="${LOCAL_DIR}/logs"
 PID_DIR="${LOCAL_DIR}/pids"
 PORT="${PORT:-8081}"
+KAFKA_BOOTSTRAP="${KAFKA_BOOTSTRAP:-localhost:9092}"
+MOSIP_AUDIT_KAFKA_ENABLED="${MOSIP_AUDIT_KAFKA_ENABLED:-false}"
+COMPOSE_DIR="${SETUP_DIR}/deps"
+SAMPLE="${SETUP_DIR}/sample-audit.json"
 PID_FILE="${PID_DIR}/auditmanager-service.pid"
 LOG_FILE="${LOG_DIR}/auditmanager-service.log"
 MODULE="kernel-auditmanager-service"
@@ -32,15 +38,13 @@ MVN_SKIP=(
 
 usage() {
   cat <<EOF
-Local kernel-auditmanager-service (${PROFILE} profile, :${PORT} ${CONTEXT})
+Local audit-manager (${PROFILE} profile, :${PORT} ${CONTEXT})
+From kernel/local-dev-setup
 
-  Linux / macOS / Git Bash:
-    ./run-local.sh init | start | smoke | stop | test | all | docker
+  ./run-local.sh init | start | smoke | stop | test | all | docker | up | down | wipe | kafka-smoke
 
-  Windows cmd:
-    run-local.bat init | start | smoke | stop | test | all | docker
-
-Optional: SPRING_CLOUD_CONFIG_URI SPRING_CLOUD_CONFIG_LABEL PORT JDK_JAVA_OPTIONS IMAGE loader_path_env
+Kafka: MOSIP_AUDIT_KAFKA_ENABLED=true ./run-local.sh start  (after up)
+Optional: SPRING_CLOUD_CONFIG_URI SPRING_CLOUD_CONFIG_LABEL PORT JDK_JAVA_OPTIONS IMAGE loader_path_env KAFKA_BOOTSTRAP
 
   all = init + test + start + smoke
 EOF
@@ -67,6 +71,9 @@ print_endpoints() {
   echo "  swagger-ui  ${BASE}/swagger-ui.html"
   echo "  openapi     ${BASE}/v3/api-docs"
   echo "  audits      POST ${BASE}/audits"
+  echo "  search      GET  ${BASE}/audits/search"
+  echo "  kafka       MOSIP_AUDIT_KAFKA_ENABLED=${MOSIP_AUDIT_KAFKA_ENABLED}  ${KAFKA_BOOTSTRAP}"
+  echo "  kafka-ui    http://127.0.0.1:8092"
   echo
 }
 
@@ -82,9 +89,9 @@ check_prereqs() {
   fi
 }
 
-mvn_mod() {
+mvn_reactor() {
   (
-    cd "$MODULE_DIR"
+    cd "$REACTOR_DIR"
     unset SPRING_PROFILES_ACTIVE || true
     mvn "$@"
   )
@@ -120,15 +127,15 @@ is_running() {
 
 cmd_init() {
   check_prereqs
-  echo "==> packaging ${MODULE} (skip tests)"
-  mvn_mod clean package "${MVN_SKIP[@]}"
+  echo "==> installing reactor from ${REACTOR_DIR} (api + service, skip tests)"
+  mvn_reactor clean install "${MVN_SKIP[@]}"
   echo "init complete"
 }
 
 cmd_test() {
   check_prereqs
-  echo "==> maven tests"
-  mvn_mod test "-Dgpg.skip=true" "-Dmaven.javadoc.skip=true"
+  echo "==> maven tests (api + service)"
+  mvn_reactor test "-Dgpg.skip=true" "-Dmaven.javadoc.skip=true"
 }
 
 cmd_start() {
@@ -149,6 +156,7 @@ cmd_start() {
   echo "    port=${PORT}"
   echo "    context=${CONTEXT}"
   echo "    loader.path=${LOADER_PATH}"
+  echo "    kafka.enabled=${MOSIP_AUDIT_KAFKA_ENABLED}"
   if [[ -n "${CONFIG_URI}" ]]; then
     echo "    config.uri=${CONFIG_URI}"
   fi
@@ -180,6 +188,10 @@ cmd_start() {
   if [[ -n "${CONFIG_LABEL}" ]]; then
     java_args+=("-Dspring.cloud.config.label=${CONFIG_LABEL}")
   fi
+  java_args+=("-Dmosip.audit.kafka.enabled=${MOSIP_AUDIT_KAFKA_ENABLED}")
+  if [[ "${MOSIP_AUDIT_KAFKA_ENABLED}" == "true" ]]; then
+    java_args+=("-Dspring.kafka.bootstrap-servers=${KAFKA_BOOTSTRAP}")
+  fi
   java_args+=(
     "--add-modules=ALL-SYSTEM"
     "--add-opens" "java.xml/jdk.xml.internal=ALL-UNNAMED"
@@ -193,8 +205,11 @@ cmd_start() {
     "--enable-preview"
     -jar "$jar"
   )
-  nohup java "${java_args[@]}" >"$LOG_FILE" 2>&1 &
-  echo $! >"$PID_FILE"
+  (
+    cd "$MODULE_DIR"
+    nohup java "${java_args[@]}" >"$LOG_FILE" 2>&1 &
+    echo $! >"$PID_FILE"
+  )
   echo "pid $(cat "$PID_FILE")  log ${LOG_FILE}"
   echo "==> waiting for Spring Boot startup on port ${PORT} (up to 90s) ..."
   wait_ready 90
@@ -330,6 +345,56 @@ docker_host_args() {
   esac
 }
 
+compose() {
+  (cd "${COMPOSE_DIR}" && docker compose "$@")
+}
+
+cmd_kafka_up() {
+  need_cmd docker
+  echo "==> kafka up  advertised ${KAFKA_BOOTSTRAP}"
+  compose up -d --remove-orphans
+  compose ps
+  echo "broker ready on ${KAFKA_BOOTSTRAP}"
+  echo "Kafka UI  http://127.0.0.1:8092"
+  echo "next:  MOSIP_AUDIT_KAFKA_ENABLED=true $0 start"
+  echo "       $0 kafka-smoke"
+}
+
+cmd_kafka_down() {
+  need_cmd docker
+  echo "==> kafka down"
+  compose down
+}
+
+cmd_kafka_wipe() {
+  need_cmd docker
+  echo "==> kafka wipe (volumes)"
+  compose down -v
+  cmd_kafka_up
+}
+
+cmd_kafka_smoke() {
+  need_cmd curl
+  local ts from to body i total
+  ts="$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")"
+  from="$(date +"%Y-%m-%dT00:00:00")"
+  to="$(date -d 'tomorrow' +"%Y-%m-%dT00:00:00" 2>/dev/null || date -v+1d +"%Y-%m-%dT00:00:00")"
+  body="$(sed "s/2026-12-14T10:00:00.000Z/${ts}/g" "${SAMPLE}")"
+  echo "==> POST ${BASE}/audits"
+  echo "${body}" | curl -sS -X POST "${BASE}/audits" -H "Content-Type: application/json" -d @-
+  echo
+  echo "==> GET ${BASE}/audits/search?from=${from}&to=${to}"
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 2
+    total="$(curl -sS "${BASE}/audits/search?from=${from}&to=${to}&page=0&size=5")"
+    n="$(echo "${total}" | grep -o '"total":[0-9]*' | head -1 | cut -d: -f2)"
+    echo "GET total=${n:-0}"
+    echo "${total}" | grep -q '"total":[1-9]' && { echo "kafka-smoke ok"; return 0; }
+  done
+  echo "error: search empty after POST" >&2
+  return 1
+}
+
 cmd_docker() {
   cmd_init
   need_cmd docker
@@ -359,6 +424,10 @@ main() {
     smoke) cmd_smoke "${1:-60}" ;;
     all) cmd_all ;;
     docker) cmd_docker ;;
+    kafka-up|up) cmd_kafka_up ;;
+    kafka-down|down) cmd_kafka_down ;;
+    kafka-wipe|wipe) cmd_kafka_wipe ;;
+    kafka-smoke) cmd_kafka_smoke ;;
     "") usage 1 ;;
     *) echo "error: unknown command '$cmd'" >&2; usage 1 ;;
   esac

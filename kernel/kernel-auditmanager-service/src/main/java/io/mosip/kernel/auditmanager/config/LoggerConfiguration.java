@@ -4,24 +4,24 @@ import io.mosip.kernel.core.logger.spi.Logger;
 import io.mosip.kernel.logger.logback.factory.Logfactory;
 
 /**
- * Console Logger Configuration.
- * 
+ * Factory for kernel-core SLF4J loggers (do not add kernel-logger-logback).
+ *
  * @author Bal Vikash Sharma
  * @since 1.0.0
- *
  */
 public class LoggerConfiguration {
+
 	/**
-	 * Private Constructor to prevent instantiation.
+	 * Hidden constructor; use {@link #logConfig(Class)}.
 	 */
 	private LoggerConfiguration() {
 	}
 
 	/**
-	 * This method sets the logger target, and returns appender.
-	 * 
-	 * @param clazz the class.
-	 * @return the appender.
+	 * Returns the kernel SLF4J logger for {@code clazz}.
+	 *
+	 * @param clazz calling class
+	 * @return logger
 	 */
 	public static Logger logConfig(Class<?> clazz) {
 		return Logfactory.getSlf4jLogger(clazz);

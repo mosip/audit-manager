@@ -24,33 +24,37 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * AuditManager controller with api to add new {@link Audit}
- * 
+ * Frozen write API: {@code POST /audits} persists one {@link Audit} event.
+ * Path, request wrapper, and success body ({@code status: true}) must not
+ * change. Kafka, when enabled, is an internal buffer behind this method.
+ *
  * @author Dharmesh Khandelwal
  * @since 1.0.0
- *
  */
 @RestController
 @Tag(name = "Audit manager controller", description = "Rest endpoints which consist of operations related to Audit Management")
 public class AuditManagerController {
 
+	/** MOSIP response {@code id} field for add-audit. */
 	@Value("${mosip.kernel.auditmanager.add-audit.api-id:mosip.kernel.auditmanager.addAudit}")
 	private String apiId;
 
+	/** MOSIP response {@code version} field for add-audit. */
 	@Value("${mosip.kernel.auditmanager.add-audit.api-version:1.0}")
 	private String apiVersion;
-	
+
 	/**
-	 * AuditManager Service field with functions related to auditing
+	 * Service that delegates to {@code AuditHandler} (JDBC or Kafka).
 	 */
 	@Autowired
 	AuditManagerService service;
 
 	/**
-	 * Function to add new audit
-	 * 
-	 * @param requestDto {@link AuditRequestDto} having required fields for auditing
-	 * @return The {@link AuditResponseDto} having the status of audit
+	 * Accepts a MOSIP {@link RequestWrapper} of {@link AuditRequestDto} and
+	 * returns {@link AuditResponseDto#isStatus()} after the handler runs.
+	 *
+	 * @param requestDto wrapper whose {@code request} is the audit event
+	 * @return wrapper with {@code status} true/false, {@code id}, and {@code version}
 	 */
 	@Operation(summary = "Persist a audit", description = "persist a audit")
 	@ApiResponses(value = {

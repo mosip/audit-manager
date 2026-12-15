@@ -42,7 +42,9 @@ import io.mosip.kernel.auditmanager.test.config.TestSecurityConfig;
 		"io.mosip.kernel.websub.api.config.IntentVerificationConfig",
 		"io.mosip.kernel.websub.api.config.WebSubClientConfig",
 		"io.mosip.kernel.websub.api.config.publisher.WebSubPublisherClientConfig",
-		"io.mosip.kernel.websub.api.config.publisher.RestTemplateHelper"
+		"io.mosip.kernel.websub.api.config.publisher.RestTemplateHelper",
+		"org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+		"org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration"
 })
 @ComponentScan(
 		basePackages = { "io.mosip.kernel.auditmanager" },

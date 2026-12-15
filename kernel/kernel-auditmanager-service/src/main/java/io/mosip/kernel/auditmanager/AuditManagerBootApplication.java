@@ -4,16 +4,17 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
-import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.context.annotation.ComponentScan;
 
 /**
- * Audit manager application.
+ * Runnable Audit Manager Spring Boot application.
  *
  * <p>
  * Security is provided by {@code kernel-auth-adapter} (Bearer tokens) on the
  * application classpath (Maven dependency in the Boot fat JAR). Unused
- * kernel-core generators/validators are excluded.
+ * kernel-core generators/validators are excluded by class name. JSON stays on
+ * Jackson 2 ({@code spring-boot-jackson2}).
  * </p>
  *
  * @author Dharmesh Khandelwal
@@ -46,7 +47,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 		"io.mosip.kernel.websub.api.config.IntentVerificationConfig",
 		"io.mosip.kernel.websub.api.config.WebSubClientConfig",
 		"io.mosip.kernel.websub.api.config.publisher.WebSubPublisherClientConfig",
-		"io.mosip.kernel.websub.api.config.publisher.RestTemplateHelper"
+		"io.mosip.kernel.websub.api.config.publisher.RestTemplateHelper",
+		"org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+		"org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration"
 })
 @ComponentScan(basePackages = {
 		"io.mosip.kernel.auditmanager",
@@ -56,9 +59,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 public class AuditManagerBootApplication {
 
 	/**
-	 * Main method to run spring boot application.
+	 * Starts the service (default port 8081, servlet path {@code /v1/auditmanager}).
 	 *
-	 * @param args args
+	 * @param args Spring Boot arguments
 	 */
 	public static void main(String[] args) {
 		SpringApplication.run(AuditManagerBootApplication.class, args);

@@ -7,8 +7,9 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Audit API configuration: entity scan and ModelMapper bean.
- * Component scan is limited to API packages (not the service module).
+ * Audit API Spring configuration: JPA entity scan and a {@link ModelMapper}
+ * bean. Component scan is limited to API packages so embedding this library
+ * does not pull in the runnable service.
  */
 @Configuration
 @EntityScan("io.mosip.kernel.auditmanager.entity")
@@ -21,9 +22,10 @@ import org.springframework.context.annotation.Configuration;
 public class AuditConfig {
 
 	/**
-	 * Creates a new ModelMapper bean.
+	 * Optional DTO↔entity mapper. {@link io.mosip.kernel.auditmanager.impl.AuditHandlerImpl}
+	 * maps fields by hand today; this bean remains for callers that want ModelMapper.
 	 *
-	 * @return The {@link ModelMapper}
+	 * @return a new {@link ModelMapper}
 	 */
 	@Bean
 	public ModelMapper modelMapper() {
