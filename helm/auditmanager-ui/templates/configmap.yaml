@@ -15,4 +15,3 @@ data:
   config.json: |-
    {"primaryLangCode":"eng","localLogin":false,"baseUrl":"https://{{ tpl .Values.audit.apiHost . }}/v1/","adminUrl":"/audit-manager-ui/","validateToken":"admin/authorize/admin/validateToken","login":"admin/login/","logout":"admin/logout/user","BASE_URL":"https://{{ tpl .Values.audit.apiHost . }}","AUDIT_URL":"/v1/auditmanager/"}
 
-
