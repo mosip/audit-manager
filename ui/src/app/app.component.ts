@@ -102,8 +102,8 @@ export class AppComponent implements OnInit, OnDestroy {
       this.authReady = true;
       return;
     }
-    const validate = cfg.validateToken ?? 'admin/authorize/admin/validateToken';
-    this.http.get<ValidateBody>(`${cfg.baseUrl ?? ''}${validate}`).subscribe({
+    const validate = this.appConfig.apiUrl(cfg.validateToken ?? 'admin/authorize/admin/validateToken');
+    this.http.get<ValidateBody>(validate).subscribe({
       next: (body) => {
         const user = body.response;
         if (user && typeof user !== 'string') {
@@ -127,18 +127,19 @@ export class AppComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
-        this.authReady = true;
-        if (err.status === 401) {
+        if (err.status === 401 || err.status === 403 || err.status === 404) {
           this.login();
+          this.authReady = true;
           return;
         }
+        this.authReady = true;
         const serviceMessage = err.error?.errors?.[0]?.message as string | undefined;
         if (serviceMessage) {
           this.error = serviceMessage;
           return;
         }
         if (!err.status || err.status >= 500) {
-          this.error = 'Keycloak login is unavailable. Start admin-service on :8098.';
+          this.error = 'Keycloak login is unavailable.';
           return;
         }
         this.error = err.error?.message || err.message || 'Sign-in failed.';
@@ -151,7 +152,10 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loginLocal();
       return;
     }
-    this.loginRedirect.redirect(window.location.href);
+    if (!this.loginRedirect.redirect(window.location.href)) {
+      this.authReady = true;
+      this.error = 'Keycloak login is not configured. Set BASE_URL / baseUrl to the internal API host.';
+    }
   }
 
   logout(): void {

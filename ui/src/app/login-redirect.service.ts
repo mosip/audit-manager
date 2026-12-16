@@ -19,23 +19,24 @@ export class LoginRedirectService {
 
   constructor(private appConfig: AppConfigService) {}
 
-  redirect(url: string): void {
+  redirect(url: string): boolean {
     if (this.sent) {
-      return;
+      return true;
+    }
+    const loginUrl = this.appConfig.apiUrl(this.appConfig.getConfig().login ?? 'admin/login/');
+    if (!/^https?:\/\//i.test(loginUrl)) {
+      return false;
     }
     this.sent = true;
     const stateParam = crypto.randomUUID();
     document.cookie = `state=${stateParam}; path=/`;
-    const cfg = this.appConfig.getConfig();
-    const baseUrl = cfg.baseUrl ?? '';
-    const login = cfg.login ?? 'admin/login/';
-    window.location.href = `${baseUrl}${login}${btoa(url)}?state=${stateParam}`;
+    window.location.href = `${loginUrl}${btoa(url)}?state=${stateParam}`;
+    return true;
   }
 
   logout(url: string): void {
-    const cfg = this.appConfig.getConfig();
-    const baseUrl = cfg.baseUrl ?? '';
-    const logout = cfg.logout ?? 'admin/logout/user';
-    window.location.href = `${baseUrl}${logout}?redirecturi=${btoa(url)}`;
+    const logoutPath = this.appConfig.getConfig().logout ?? 'admin/logout/user';
+    const logoutUrl = this.appConfig.apiUrl(logoutPath);
+    window.location.href = `${logoutUrl}?redirecturi=${btoa(url)}`;
   }
 }
