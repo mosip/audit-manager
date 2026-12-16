@@ -9,12 +9,11 @@
   <span class="spacer"></span>
   <span class="user-name" *ngIf="userName">{{ userName }}</span>
   <button class="nav" type="button" *ngIf="authenticated" (click)="logout()">Logout</button>
-  <button class="nav" type="button" *ngIf="authReady && !authenticated" (click)="login()">Login</button>
   <span class="brand">Audit Manager</span>
 </header>
 
 <main class="main dashboard-body">
-  <section class="card" *ngIf="!authenticated">
+  <section class="sign-in" *ngIf="!authenticated">
     <p class="muted" *ngIf="!authReady && !error">Signing in…</p>
     <p class="error" *ngIf="error">{{ error }}</p>
     <button class="btn" type="button" *ngIf="authReady" (click)="login()">Login</button>

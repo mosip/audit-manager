@@ -58,6 +58,15 @@ button.nav {
 .spacer {
   flex: 1 1 auto;
 }
+.sign-in {
+  min-height: calc(100vh - 160px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
 .dashboard-body {
   background-color: #f4f4f4;
   min-height: calc(100vh - 68px);

@@ -15,7 +15,12 @@ function readCookie(name: string): string {
   return '';
 }
 
-/** Sends the Keycloak session cookie and returns to login on 401, same as admin-ui. */
+function hasSession(body: { response?: unknown } | null | undefined): boolean {
+  const user = body?.response;
+  return (!!user && typeof user === 'object') || (typeof user === 'string' && user.length > 0);
+}
+
+/** Sends the Keycloak session cookie. A validateToken 200 with no session opens Keycloak. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.url.includes('assets/config.json') || req.url.includes('assets/config.local.json')) {
     return next(req);
@@ -33,13 +38,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         if (localLogin || !(event instanceof HttpResponse) || !event.url?.includes('validateToken')) {
           return;
         }
-        const body = event.body as { response?: unknown; errors?: { errorCode?: string }[] } | null;
-        if (!body?.response && isAuthError(body)) {
+        const body = event.body as { response?: unknown } | null;
+        if (!hasSession(body)) {
           redirect.redirect(window.location.href);
         }
       },
       error: (err) => {
-        if (!localLogin && err instanceof HttpErrorResponse && err.status === 401) {
+        if (localLogin || !(err instanceof HttpErrorResponse)) {
+          return;
+        }
+        const validate = err.url?.includes('validateToken');
+        if (validate && (!err.status || err.status === 400)) {
+          return;
+        }
+        if (validate || err.status === 401 || isAuthError(err.error)) {
           redirect.redirect(window.location.href);
         }
       }

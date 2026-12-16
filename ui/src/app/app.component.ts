@@ -4,7 +4,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, Subscription } from 'rxjs';
 import { AppConfigService } from './app-config.service';
-import { isAuthError, LoginRedirectService } from './login-redirect.service';
+import { LoginRedirectService } from './login-redirect.service';
 
 interface CountItem {
   name: string;
@@ -117,30 +117,24 @@ export class AppComponent implements OnInit, OnDestroy {
           this.setRange(24);
           return;
         }
-        this.authReady = true;
-        if (isAuthError(body)) {
-          this.login();
-        } else {
-          this.error = body.errors?.[0]?.message || 'Sign-in failed.';
+        if (!this.loginRedirect.openedLogin()) {
+          this.authReady = true;
+          this.error = 'Keycloak login is not configured. Set BASE_URL / baseUrl to the internal API host.';
         }
       },
       error: (err) => {
-        if (err.status === 401) {
-          this.login();
+        const status = err?.status ?? 0;
+        if (!status || status === 400) {
           this.authReady = true;
+          this.error = !status
+            ? 'Cannot reach the sign-in service.'
+            : err.error?.errors?.[0]?.message || err.error?.message || err.message || 'Sign-in failed.';
           return;
         }
-        this.authReady = true;
-        const serviceMessage = err.error?.errors?.[0]?.message as string | undefined;
-        if (serviceMessage) {
-          this.error = serviceMessage;
-          return;
+        if (!this.loginRedirect.openedLogin()) {
+          this.authReady = true;
+          this.error = 'Keycloak login is not configured. Set BASE_URL / baseUrl to the internal API host.';
         }
-        if (!err.status || err.status >= 500) {
-          this.error = 'Keycloak login is unavailable.';
-          return;
-        }
-        this.error = err.error?.message || err.message || 'Sign-in failed.';
       }
     });
   }

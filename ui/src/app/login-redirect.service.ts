@@ -1,7 +1,12 @@
 import { Injectable } from '@angular/core';
 import { AppConfigService } from './app-config.service';
 
-/** Same codes admin-ui treats as "send the browser to Keycloak", plus the cookie-missing codes from the auth-code proxy. */
+/**
+ * Codes that mean "send the browser to Keycloak".
+ * Auth-manager puts the code in `errorCode` (KER-ATH-*).
+ * kernel-openid-bridge `ClientException` calls `BaseUncheckedException(message, code)`,
+ * so an empty session comes back swapped: errorCode "Cookies are empty", message "KER-ACP-001".
+ */
 const AUTH_ERROR_CODES = ['KER-ATH-007', 'KER-ATH-006', 'KER-ATH-401', 'KER-ACP-001', 'KER-ACP-002'];
 
 export function isAuthError(
@@ -41,6 +46,11 @@ export class LoginRedirectService {
     document.cookie = `state=${stateParam}; path=/`;
     window.location.href = `${baseUrl}${login}` + btoa(url) + '?state=' + stateParam;
     return true;
+  }
+
+  /** True after a Keycloak navigation has been started. */
+  openedLogin(): boolean {
+    return this.sent;
   }
 
   logout(url: string): void {
