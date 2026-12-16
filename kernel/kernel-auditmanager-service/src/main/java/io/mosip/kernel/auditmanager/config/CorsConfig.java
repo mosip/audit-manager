@@ -5,21 +5,22 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * CORS for the local Angular dashboard on port 4200. Cluster traffic goes
- * through the gateway; this mapping is for {@code ng serve} only.
+ * Browser calls to this service from the dev1 UI host are cross-origin once the
+ * gateway presents the request as HTTP on the pod port. Spring then rejects any
+ * origin that is not listed here with 403 {@code Invalid CORS request}.
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 
 	/**
-	 * Allows credentialed GET/POST/OPTIONS from {@code http://localhost:4200} and {@code http://127.0.0.1:4200}
-	 * so the Keycloak session cookie is sent with audit calls.
+	 * Credentialed GET/POST/OPTIONS from MOSIP UI hosts and from local {@code ng serve}.
 	 *
 	 * @param registry Spring CORS registry
 	 */
 	@Override
 	public void addCorsMappings(CorsRegistry registry) {
-		registry.addMapping("/**").allowedOrigins("http://127.0.0.1:4200", "http://localhost:4200")
+		registry.addMapping("/**")
+				.allowedOriginPatterns("https://*.mosip.net")
 				.allowedMethods("GET", "POST", "OPTIONS").allowedHeaders("*").allowCredentials(true);
 	}
 }
