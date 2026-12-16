@@ -1,4 +1,15 @@
 {
+  "primaryLangCode": "eng",
+  "localLogin": true,
+  "tokenUrl": "/v1/authmanager/authenticate/clientidsecretkey",
+  "clientId": "mosip-admin-client",
+  "secretKey": "local-secret",
+  "appId": "admin",
+  "baseUrl": "/v1/",
+  "adminUrl": "/",
+  "validateToken": "admin/authorize/admin/validateToken",
+  "login": "admin/login/",
+  "logout": "admin/logout/user",
   "BASE_URL": "",
   "AUDIT_URL": "/v1/auditmanager/"
 }

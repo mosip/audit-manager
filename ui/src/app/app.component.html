@@ -7,10 +7,20 @@
     <a class="nav" [href]="apiDocsUrl" target="_blank" rel="noopener">API docs</a>
   </nav>
   <span class="spacer"></span>
+  <span class="user-name" *ngIf="userName">{{ userName }}</span>
+  <button class="nav" type="button" *ngIf="authenticated" (click)="logout()">Logout</button>
+  <button class="nav" type="button" *ngIf="authReady && !authenticated" (click)="login()">Login</button>
   <span class="brand">Audit Manager</span>
 </header>
 
 <main class="main dashboard-body">
+  <section class="card" *ngIf="!authenticated">
+    <p class="muted" *ngIf="!authReady && !error">Signing in…</p>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <button class="btn" type="button" *ngIf="authReady" (click)="login()">Login</button>
+  </section>
+
+  <ng-container *ngIf="authenticated">
   <div class="heading-row">
     <h1 class="heading">Audit explorer</h1>
     <span class="spacer"></span>
@@ -43,9 +53,6 @@
         <option [ngValue]="30">30s</option>
         <option [ngValue]="60">1m</option>
       </select>
-    </label>
-    <label>Authorization
-      <input type="password" [(ngModel)]="token" placeholder="Bearer token (optional)" autocomplete="off" />
     </label>
     <button class="btn" type="button" (click)="apply()">Apply</button>
     <button class="btn-outline" type="button" (click)="resetFilters()">Reset</button>
@@ -242,6 +249,7 @@
       </dl>
     </aside>
   </section>
+  </ng-container>
 </main>
 
 <footer class="main-footer">

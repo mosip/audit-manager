@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, Subscription } from 'rxjs';
+import { AppConfigService } from './app-config.service';
+import { isAuthError, LoginRedirectService } from './login-redirect.service';
 
 interface CountItem {
   name: string;
@@ -29,9 +31,15 @@ interface Wrapper<T> {
   errors?: { message?: string }[];
 }
 
-interface AppConfig {
-  BASE_URL?: string;
-  AUDIT_URL?: string;
+interface ValidateUser {
+  name?: string;
+  userId?: string;
+  token?: string;
+}
+
+interface ValidateBody {
+  response?: ValidateUser | string;
+  errors?: { errorCode?: string; message?: string }[];
 }
 
 @Component({
@@ -49,7 +57,9 @@ export class AppComponent implements OnInit, OnDestroy {
   eventType = '';
   applicationId = '';
   q = '';
-  token = '';
+  userName = '';
+  authenticated = false;
+  authReady = false;
   refreshSec = 0;
   total = 0;
   tableTotal = 0;
@@ -72,19 +82,127 @@ export class AppComponent implements OnInit, OnDestroy {
   private queryTimer: ReturnType<typeof setTimeout> | null = null;
   private sub?: Subscription;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private appConfig: AppConfigService,
+    private loginRedirect: LoginRedirectService
+  ) {}
 
   ngOnInit(): void {
-    this.token = localStorage.getItem('audit-token') ?? '';
-    this.http.get<AppConfig>('assets/config.json').subscribe({
-      next: (cfg) => {
-        const host = (cfg.BASE_URL ?? '').replace(/\/$/, '');
-        const path = (cfg.AUDIT_URL ?? '/v1/auditmanager/').replace(/\/$/, '');
-        this.apiBase = `${host}${path}` || '/v1/auditmanager';
-        this.setRange(24);
+    const cfg = this.appConfig.getConfig();
+    const host = (cfg.BASE_URL ?? '').replace(/\/$/, '');
+    const path = (cfg.AUDIT_URL ?? '/v1/auditmanager/').replace(/\/$/, '');
+    this.apiBase = `${host}${path}` || '/v1/auditmanager';
+    if (cfg.localLogin) {
+      this.loginLocal();
+      return;
+    }
+    if (new URLSearchParams(window.location.search).get('error')) {
+      this.error = 'Keycloak login was cancelled or failed.';
+      this.authReady = true;
+      return;
+    }
+    const validate = cfg.validateToken ?? 'admin/authorize/admin/validateToken';
+    this.http.get<ValidateBody>(`${cfg.baseUrl ?? ''}${validate}`).subscribe({
+      next: (body) => {
+        const user = body.response;
+        if (user && typeof user !== 'string') {
+          this.userName = user.name || jwtName(user.token) || user.userId || '';
+          this.authenticated = true;
+          this.authReady = true;
+          this.setRange(24);
+          return;
+        }
+        if (typeof user === 'string' && user) {
+          this.authenticated = true;
+          this.authReady = true;
+          this.setRange(24);
+          return;
+        }
+        this.authReady = true;
+        if (isAuthError(body)) {
+          this.login();
+        } else {
+          this.error = body.errors?.[0]?.message || 'Sign-in failed.';
+        }
       },
-      error: () => this.setRange(24)
+      error: (err) => {
+        this.authReady = true;
+        if (err.status === 401) {
+          this.login();
+          return;
+        }
+        const serviceMessage = err.error?.errors?.[0]?.message as string | undefined;
+        if (serviceMessage) {
+          this.error = serviceMessage;
+          return;
+        }
+        if (!err.status || err.status >= 500) {
+          this.error = 'Keycloak login is unavailable. Start admin-service on :8098.';
+          return;
+        }
+        this.error = err.error?.message || err.message || 'Sign-in failed.';
+      }
     });
+  }
+
+  login(): void {
+    if (this.appConfig.getConfig().localLogin) {
+      this.loginLocal();
+      return;
+    }
+    this.loginRedirect.redirect(window.location.href);
+  }
+
+  logout(): void {
+    if (this.appConfig.getConfig().localLogin) {
+      document.cookie = 'Authorization=; path=/; max-age=0';
+      this.authenticated = false;
+      this.userName = '';
+      this.authReady = true;
+      this.error = '';
+      return;
+    }
+    this.loginRedirect.logout(window.location.href);
+  }
+
+  private loginLocal(): void {
+    const cfg = this.appConfig.getConfig();
+    const url = cfg.tokenUrl ?? '/v1/authmanager/authenticate/clientidsecretkey';
+    this.error = '';
+    this.authReady = false;
+    this.http
+      .post<{ response?: { token?: string }; errors?: { message?: string }[] }>(url, {
+        id: 'io.mosip.kernel.authmanager',
+        version: 'v1.0',
+        requesttime: new Date().toISOString(),
+        metadata: {},
+        request: {
+          clientId: cfg.clientId ?? 'mosip-admin-client',
+          secretKey: cfg.secretKey ?? 'local-secret',
+          appId: cfg.appId ?? 'admin'
+        }
+      })
+      .subscribe({
+        next: (body) => {
+          const token = body.response?.token;
+          if (!token) {
+            this.authReady = true;
+            this.error = body.errors?.[0]?.message || 'WireMock did not return a token.';
+            return;
+          }
+          document.cookie = `Authorization=${token}; path=/`;
+          this.userName = jwtName(token) || 'audit-local';
+          this.authenticated = true;
+          this.authReady = true;
+          this.setRange(24);
+        },
+        error: () => {
+          this.authReady = true;
+          this.authenticated = false;
+          this.error = 'Local token is unavailable. From kernel/local-dev-setup run run-local-stack up (WireMock :8082).';
+        }
+      });
   }
 
   get apiDocsUrl(): string {
@@ -107,7 +225,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   apply(): void {
     this.page = 0;
-    localStorage.setItem('audit-token', this.token.trim());
     this.refresh();
   }
 
@@ -187,7 +304,6 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.q.trim()) {
       searchUrl += `&q=${encodeURIComponent(this.q.trim())}`;
     }
-    const options = { headers: this.headers() };
     this.sub?.unsubscribe();
     this.sub = forkJoin({
       stats: this.http.get<
@@ -199,8 +315,8 @@ export class AppComponent implements OnInit, OnDestroy {
           byModule: CountItem[];
           byEventName: CountItem[];
         }>
-      >(statsUrl, options),
-      search: this.http.get<Wrapper<{ total: number; events: AuditEvent[] }>>(searchUrl, options)
+      >(statsUrl),
+      search: this.http.get<Wrapper<{ total: number; events: AuditEvent[] }>>(searchUrl)
     }).subscribe({
       next: ({ stats, search }) => {
         this.total = stats.response?.total ?? 0;
@@ -379,15 +495,6 @@ export class AppComponent implements OnInit, OnDestroy {
     return name.length > 13 ? name.slice(11, 16) : name;
   }
 
-  private headers(): HttpHeaders {
-    const raw = this.token.trim();
-    if (!raw) {
-      return new HttpHeaders();
-    }
-    const value = raw.toLowerCase().startsWith('bearer ') ? raw : `Bearer ${raw}`;
-    return new HttpHeaders({ Authorization: value });
-  }
-
   private toLocalInput(d: Date): string {
     const pad = (n: number) => n.toString().padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -412,5 +519,22 @@ export class AppComponent implements OnInit, OnDestroy {
       clearTimeout(this.queryTimer);
       this.queryTimer = null;
     }
+  }
+}
+
+function jwtName(token: string | undefined): string {
+  if (!token) {
+    return '';
+  }
+  try {
+    const part = token.split('.')[1];
+    if (!part) {
+      return '';
+    }
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    const claims = JSON.parse(json) as { name?: string };
+    return claims.name ?? '';
+  } catch {
+    return '';
   }
 }

@@ -45,6 +45,16 @@
   text-transform: uppercase;
   font-weight: 500;
 }
+.user-name {
+  font-size: 13px;
+  margin-right: 8px;
+  text-transform: none;
+}
+button.nav {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
 .spacer {
   flex: 1 1 auto;
 }

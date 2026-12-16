@@ -15,7 +15,7 @@ exit /b %ERRORLEVEL%
 :start
 if not exist node_modules call npm install
 start "audit-manager-ui" cmd /c npm start
-echo Open http://127.0.0.1:4200  (proxy /v1/auditmanager -^> :8081)
+echo Open http://127.0.0.1:4200  (proxy /v1/auditmanager -^> :8081, /v1/admin -^> :8098 Keycloak)
 exit /b 0
 
 :stop
