@@ -26,7 +26,7 @@ goto :help
 :help
 echo Local Kafka stack ^(audit-manager^). Deps in Docker; service on the host.
 echo.
-echo   run-local-stack.bat up       mint IAM token, start Kafka :9092 + WireMock :8082 + UI :8092
+echo   run-local-stack.bat up       start Kafka :9092 + WireMock :8082 + UI :8092
 echo   run-local-stack.bat down     stop containers
 echo   run-local-stack.bat wipe     down -v then up
 echo   run-local-stack.bat status
@@ -50,8 +50,6 @@ exit /b 0
 :up
 call :need_docker
 if errorlevel 1 exit /b 1
-call :mint
-if errorlevel 1 exit /b 1
 echo ==^> kafka + wiremock + kafka-ui up
 pushd "%COMPOSE_DIR%"
 docker compose up -d --remove-orphans
@@ -65,25 +63,6 @@ echo WireMock  http://127.0.0.1:8082/v1/authmanager/authenticate/clientidsecretk
 echo next: set MOSIP_AUDIT_KAFKA_ENABLED=true
 echo       run-local.bat start
 exit /b 0
-
-:mint
-if defined AUDIT_LOCAL_KEYSTORE (
-  set "KS=%AUDIT_LOCAL_KEYSTORE%"
-) else (
-  set "KS=%~dp0..\..\..\id-repository\id-repository\local-dev-setup\keys\mosip-idrepo-ks.p12"
-)
-if not exist "%KS%" (
-  echo error: keystore not found: %KS%
-  exit /b 1
-)
-set "SRC=%~dp0deps\wiremock\MintLocalToken.java"
-set "OUT=%~dp0.local\mint"
-set "MAP=%~dp0deps\wiremock\mappings"
-if not exist "%OUT%" mkdir "%OUT%"
-javac -d "%OUT%" "%SRC%"
-if errorlevel 1 exit /b 1
-java -cp "%OUT%" MintLocalToken "%KS%" "%MAP%"
-exit /b %ERRORLEVEL%
 
 :down
 call :need_docker

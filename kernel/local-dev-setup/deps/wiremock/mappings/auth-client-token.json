@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/authmanager/authenticate/clientidsecretkey"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "id": "io.mosip.kernel.authmanager",
+      "version": "v1.0",
+      "responsetime": "2026-12-15T00:00:00.000Z",
+      "metadata": null,
+      "response": {
+        "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImF1ZGl0LWxvY2FsLXNpZyJ9.eyJleHAiOjIxMTI3NjUzMTksImlhdCI6MTc5NzQwNTMxOSwianRpIjoibG9jYWwtaWFtLWF1ZGl0LTE3OTc0MDUzMTkiLCJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODIvYXV0aC9yZWFsbXMvbW9zaXAiLCJhdWQiOlsiYWNjb3VudCIsIm1vc2lwLWFkbWluLWNsaWVudCJdLCJzdWIiOiJhdWRpdC1sb2NhbCIsInR5cCI6IkJlYXJlciIsImF6cCI6Im1vc2lwLWFkbWluLWNsaWVudCIsIm5hbWUiOiJBdWRpdCBMb2NhbCIsInByZWZlcnJlZF91c2VybmFtZSI6ImF1ZGl0LWxvY2FsIiwiY2xpZW50SWQiOiJtb3NpcC1hZG1pbi1jbGllbnQiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsiR0xPQkFMX0FETUlOIiwiWk9OQUxfQURNSU4iLCJvZmZsaW5lX2FjY2VzcyJdfSwic2NvcGUiOiJvcGVuaWQgcHJvZmlsZSBlbWFpbCJ9.X_Zbu8LmH0FVZwSjOLFR1Avv3dKY1rPXpYBmJni4xFE5AK1UfEGAjL9xH2YCtziR8_ja97pPekd0vWc_-OrfMGTOArsd1ypDb_rcgtXP1Pe7ZOIPEkxAQ7U59OIY-DXoyeQTzhz7Xd8ayEq4qj-GZvFM0pakFTE9glbOvfkHdBiNFsip4Vd1uR1cRTy6vYGoO27hjOTUEeA-m3GMp8vb3XcrCgrrXnodhBiux4pPNygROGLDvZ_-Gjn4tOVxyL1tn9Lu96iCkjSqTz_COijxIA43bCn1KGTl47NowU5u7lNTyn6KZpQSLvzz8NdFpSrVLwxUII7vpsk7X6zUzpEIEA",
+        "refreshToken": null,
+        "expiryTime": 2112765319000,
+        "refreshExpiryTime": null
+      },
+      "errors": null
+    }
+  }
+}

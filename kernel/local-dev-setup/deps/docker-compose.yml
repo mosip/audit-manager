@@ -56,8 +56,7 @@ services:
       retries: 18
       start_period: 40s
 
-  # Local IAM, same shape as id-repository WireMock: clientidsecretkey + JWKS.
-  # Mappings are minted from the id-repository PKCS12 before `up`.
+  # Local IAM. Committed mappings: 10-year clientidsecretkey JWT + JWKS.
   wiremock:
     image: wiremock/wiremock:3.13.2
     container_name: audit-wiremock

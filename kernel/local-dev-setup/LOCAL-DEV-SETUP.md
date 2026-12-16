@@ -8,9 +8,9 @@ Docker Compose runs **Bitnami Kafka** (`mosipid/kafka:3.2.1-debian-11-r9`, same 
 | Kafka | `localhost:9092` |
 | Kafka UI | `http://127.0.0.1:8092` |
 | WireMock IAM | `http://127.0.0.1:8082` |
-
-`run-local-stack up` signs a local JWT with `id-repository/local-dev-setup/keys/mosip-idrepo-ks.p12` and WireMock returns it from `POST /v1/authmanager/authenticate/clientidsecretkey`. The UI (`localLogin`) stores that token in the `Authorization` cookie. Cluster login stays the admin-ui Keycloak redirect.
 | Swagger | `http://127.0.0.1:8081/v1/auditmanager/swagger-ui/index.html` |
+
+WireMock serves a committed 10-year JWT from `deps/wiremock/mappings/auth-client-token.json` (`POST /v1/authmanager/authenticate/clientidsecretkey`) and the matching public key from `oidc-certs.json`. The UI (`localLogin`) stores that token in the `Authorization` cookie. Cluster login stays the admin-ui Keycloak redirect.
 
 ## Requirements
 

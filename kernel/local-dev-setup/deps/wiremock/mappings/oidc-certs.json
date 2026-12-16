@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/auth/realms/.*/protocol/openid-connect/certs"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "keys": [{
+        "kty": "RSA",
+        "use": "sig",
+        "alg": "RS256",
+        "kid": "audit-local-sig",
+        "n": "qouUmfl-YYd9oZOvzZ3sYufMFUYbrLxMyYBer_Ilt5gQmgZlAkg5sSaJYe389K1ENeg4rs6PSjH3Fov234-pnKwu0E2GvryO-ughPjfOu3GgydcESrjjcGvEo972ZhyxUl1OBL0iT7uCDj0s6kxiSQVsepEVGEvfSwBsUxFTvtwMy9tD-kO87vfZQegp0fzHPLZj9aJZ_Rjv_bdBB1meKHjxJvwrpdj2CCqMQh0J1cikZGhrycki7-LxZXn-sOCtEvDIVEssPs0ZDAIZlBHwQRyc5LQ6GBZql21B0LuX1WZZ9ElVX6bvzn66rGxiPGH70JpcpXIF1K6Q6ALLPmCZTQ",
+        "e": "AQAB"
+      }]
+    }
+  }
+}

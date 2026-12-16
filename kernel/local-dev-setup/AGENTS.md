@@ -6,12 +6,12 @@ Bitnami Kafka + ZooKeeper in Docker (same family as cluster); host JVM. How-to: 
 Ports
 ├─ 9092   Kafka CLIENT (advertised localhost:9092)
 ├─ 8092   Kafka UI  http://127.0.0.1:8092
-├─ 8082   WireMock  clientidsecretkey JWT minted from id-repo PKCS12
+├─ 8082   WireMock  clientidsecretkey JWT kept in mappings (10y)
 └─ 8081   host app  /v1/auditmanager
 
 Files
 ├─ deps/docker-compose.yml     zookeeper + kafka + kafka-ui + wiremock
-├─ deps/wiremock/              MintLocalToken.java → mappings (gitignored)
+├─ deps/wiremock/mappings/     auth-client-token.json · oidc-certs.json (10y, committed)
 ├─ sample-audit.json           POST /audits body (UTC .SSS'Z')
 ├─ postman/                    collection + env
 ├─ perf/                       http|kafka|k6|million  (load.py)

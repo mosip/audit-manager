@@ -15,7 +15,7 @@ usage() {
   cat <<EOF
 Local Kafka stack (audit-manager). Deps in Docker; service on the host.
 
-  ./run-local-stack.sh up       mint IAM token, start Kafka :9092 + WireMock :8082 + UI :8092
+  ./run-local-stack.sh up       start Kafka :9092 + WireMock :8082 + UI :8092
   ./run-local-stack.sh down     stop containers
   ./run-local-stack.sh wipe     down -v then up
   ./run-local-stack.sh status
@@ -33,20 +33,8 @@ need_docker() {
   command -v docker >/dev/null 2>&1 || { echo "error: docker is required" >&2; exit 1; }
 }
 
-mint_token() {
-  local ks="${AUDIT_LOCAL_KEYSTORE:-${SCRIPT_DIR}/../../../id-repository/id-repository/local-dev-setup/keys/mosip-idrepo-ks.p12}"
-  local src="${SCRIPT_DIR}/deps/wiremock/MintLocalToken.java"
-  local out="${SCRIPT_DIR}/.local/mint"
-  local map="${SCRIPT_DIR}/deps/wiremock/mappings"
-  [[ -f "$ks" ]] || { echo "error: keystore not found: $ks" >&2; exit 1; }
-  mkdir -p "$out"
-  javac -d "$out" "$src"
-  java -cp "$out" MintLocalToken "$ks" "$map"
-}
-
 cmd_up() {
   need_docker
-  mint_token
   echo "==> kafka + wiremock + kafka-ui up"
   compose up -d --remove-orphans
   compose ps
