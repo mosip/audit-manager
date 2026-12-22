@@ -12,6 +12,7 @@ function deleting_auditmanager() {
       read -p "Are you sure you want to delete auditmanager helm charts?(Y/n) " yn
       if [ $yn = "Y" ]
         then
+          helm -n $NS delete auditmanager-ui || true
           helm -n $NS delete auditmanager
           break
         else

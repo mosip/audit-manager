@@ -1,0 +1,380 @@
+<a class="skip" href="#events">{{ t('skipToTable') }}</a>
+<header class="toolbar">
+  <a href="./" class="logo-link">
+    <img src="assets/mosip-logo-white.png" alt="MOSIP logo" class="logo" />
+  </a>
+  <nav class="nav-list">
+    <span class="nav active">{{ t('dashboard') }}</span>
+    <a class="nav" [href]="apiDocsUrl" target="_blank" rel="noopener">{{ t('apiDocs') }}</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="user-name" *ngIf="userName">{{ userName }}</span>
+  <button class="nav" type="button" *ngIf="authenticated" (click)="logout()">{{ t('logout') }}</button>
+  <span class="brand">{{ t('auditManager') }}</span>
+</header>
+
+<main class="main dashboard-body" [class.drawer-open]="!!selected">
+  <section class="sign-in" *ngIf="!authenticated">
+    <p class="muted" *ngIf="!authReady && !error">{{ t('signingIn') }}</p>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <button class="btn" type="button" *ngIf="authReady" (click)="login()">{{ t('login') }}</button>
+  </section>
+
+  <ng-container *ngIf="authenticated">
+  <div class="loading-mask" *ngIf="loading" aria-live="polite">{{ t('loading') }}</div>
+  <div class="heading-row">
+    <h1 class="heading">{{ t('explorer') }}</h1>
+    <span class="kbd-hint muted" tabindex="0">{{ t('keyboardHint') }}
+      <span class="kbd-help">{{ t('keyboardHelp') }}</span>
+    </span>
+    <span class="spacer"></span>
+    <label class="tool-mini">{{ t('language') }}
+      <select [(ngModel)]="lang" (ngModelChange)="setLang($event)">
+        <option *ngFor="let l of langs" [ngValue]="l">{{ l }}</option>
+      </select>
+    </label>
+    <button class="btn-outline small" type="button" (click)="toggleDark()">{{ dark ? t('light') : t('dark') }}</button>
+    <span class="muted" *ngIf="lastRefresh">{{ t('updated') }} {{ lastRefresh }}</span>
+  </div>
+
+  <section class="filters card">
+    <div class="presets">
+      <button type="button" class="chip" [class.on]="isPreset(1)" (click)="setRange(1)">{{ t('last1h') }}</button>
+      <button type="button" class="chip" [class.on]="isPreset(6)" (click)="setRange(6)">{{ t('last6h') }}</button>
+      <button type="button" class="chip" [class.on]="isPreset(24)" (click)="setRange(24)">{{ t('last24h') }}</button>
+      <button type="button" class="chip" [class.on]="isPreset(168)" (click)="setRange(168)">{{ t('last7d') }}</button>
+    </div>
+    <label>{{ t('from') }}
+      <input type="datetime-local" step="1" dir="ltr" class="ltr" [(ngModel)]="from" />
+    </label>
+    <label>{{ t('to') }}
+      <input type="datetime-local" step="1" dir="ltr" class="ltr" [(ngModel)]="to" />
+    </label>
+    <label>{{ t('eventType') }}
+      <select [(ngModel)]="eventType" (ngModelChange)="onFilterChange()">
+        <option [ngValue]="''">{{ t('allTypes') }}</option>
+        <option *ngFor="let item of byEventType" [ngValue]="item.name">{{ item.name }} ({{ item.count }})</option>
+      </select>
+    </label>
+    <label>{{ t('application') }}
+      <select [(ngModel)]="applicationId" (ngModelChange)="onFilterChange()">
+        <option [ngValue]="''">{{ t('allApps') }}</option>
+        <option *ngFor="let item of byApplication" [ngValue]="item.name">{{ item.name }} ({{ item.count }})</option>
+      </select>
+    </label>
+    <label>{{ t('refresh') }}
+      <select [(ngModel)]="refreshSec" (ngModelChange)="onRefreshChange()">
+        <option [ngValue]="0">{{ t('off') }}</option>
+        <option [ngValue]="10">10s</option>
+        <option [ngValue]="30">30s</option>
+        <option [ngValue]="60">1m</option>
+      </select>
+    </label>
+    <button class="btn" type="button" (click)="apply()">{{ t('apply') }}</button>
+    <button class="btn-outline" type="button" (click)="resetFilters()">{{ t('reset') }}</button>
+    <div class="chip-row" *ngIf="chips().length">
+      <button type="button" class="filter-chip" *ngFor="let chip of chips()" (click)="clearChip(chip.key)">
+        {{ chip.label }} <span aria-hidden="true">×</span>
+      </button>
+    </div>
+  </section>
+
+  <p class="error" *ngIf="error">{{ error }}</p>
+
+  <section class="kpis">
+    <article class="card kpi">
+      <span class="kpi-label">{{ t('eventsInWindow') }}</span>
+      <span class="kpi-value">{{ total }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">{{ t('eventTypes') }}</span>
+      <span class="kpi-value">{{ byEventType.length }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">{{ t('applications') }}</span>
+      <span class="kpi-value">{{ byApplication.length }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">{{ t('modules') }}</span>
+      <span class="kpi-value">{{ byModule.length }}</span>
+    </article>
+    <article class="card kpi kpi-error">
+      <span class="kpi-label">{{ t('errors') }}</span>
+      <span class="kpi-value">{{ errorCount }}</span>
+    </article>
+    <article class="card kpi">
+      <span class="kpi-label">{{ t('tableRows') }}</span>
+      <span class="kpi-value">{{ tableTotal }}</span>
+    </article>
+  </section>
+
+  <section class="card chart-card">
+    <h2>{{ t('volumeByHour') }}</h2>
+    <p class="muted hint">{{ t('hourHint') }}</p>
+    <svg *ngIf="byHour.length; else emptyHour" dir="ltr" viewBox="0 0 800 160" class="chart" preserveAspectRatio="none" (mouseleave)="hideTip()">
+      <path [attr.d]="chartPath()" class="area"></path>
+      <path [attr.d]="chartLine()" class="line"></path>
+      <g *ngFor="let p of hourPoints()" class="hit hour-hit"
+        (click)="filterHour(p.item)"
+        (pointerdown)="showTip($event, tipText(p.item))"
+        (mouseenter)="showTip($event, tipText(p.item))"
+        (mousemove)="moveTip($event)">
+        <circle class="hit-pad" [attr.cx]="p.x" [attr.cy]="p.y" r="14" fill="transparent"></circle>
+        <circle class="hour-dot" [attr.cx]="p.x" [attr.cy]="p.y" r="5"></circle>
+      </g>
+    </svg>
+    <div class="chart-axis ltr" dir="ltr" *ngIf="byHour.length">
+      <span *ngFor="let item of byHour">{{ hourLabel(item.name) }}</span>
+    </div>
+    <ng-template #emptyHour><p class="muted">{{ t('noVolume') }}</p></ng-template>
+  </section>
+
+  <section class="grid app-charts">
+    <article class="card">
+      <h2>{{ t('eventsByApp') }}</h2>
+      <p class="muted hint">{{ t('hoverHint') }}</p>
+      <svg *ngIf="byApplication.length; else emptyAppChart"
+        dir="ltr"
+        [attr.viewBox]="byApplication.length > 8 ? '0 0 800 220' : '0 0 800 268'"
+        class="chart columns" preserveAspectRatio="xMidYMid meet"
+        (mouseleave)="hideTip()">
+        <g *ngFor="let col of appColumns()" class="hit"
+          (click)="filterApp(col.item.name)"
+          (pointerdown)="showTip($event, tipText(col.item))"
+          (mouseenter)="showTip($event, tipText(col.item))"
+          (mousemove)="moveTip($event)">
+          <rect class="hit-area" [attr.x]="col.x" y="4" [attr.width]="col.w" [attr.height]="col.hitH"
+            fill="transparent" />
+          <rect [attr.x]="col.x" [attr.y]="col.y" [attr.width]="col.w" [attr.height]="col.h"
+            [attr.fill]="col.color" [class.active]="selectedApp?.name === col.item.name" />
+          <text *ngIf="col.showLabel" [attr.x]="col.labelX" [attr.y]="col.y - 6" text-anchor="middle" class="col-count">{{ col.item.count }}</text>
+          <text *ngIf="col.showLabel" class="col-label" text-anchor="end"
+            [attr.transform]="'rotate(-48 ' + col.labelX + ' 248)'"
+            [attr.x]="col.labelX" y="248">{{ col.label }}</text>
+        </g>
+      </svg>
+      <ng-template #emptyAppChart><p class="muted">{{ t('noApps') }}</p></ng-template>
+    </article>
+    <article class="card donut-card">
+      <h2>{{ t('shareByType') }}</h2>
+      <p class="muted hint">{{ t('clickSlice') }}</p>
+      <div class="donut-wrap" *ngIf="byEventType.length; else emptyDonut" (mouseleave)="hideTip()">
+        <svg viewBox="0 0 220 220" class="donut">
+          <path *ngFor="let slice of typeDonut()" [attr.d]="slice.d" [attr.fill]="slice.color"
+            class="hit" fill-rule="evenodd" (click)="filterType(slice.item.name)"
+            (mouseenter)="showTip($event, tipText(slice.item))"
+            (mousemove)="moveTip($event)"
+            (mouseleave)="hideTip()"
+            [class.active]="eventType === slice.item.name">
+          </path>
+        </svg>
+        <ul class="legend">
+          <li *ngFor="let item of byEventType; let i = index">
+            <button type="button" class="legend-btn" (click)="filterType(item.name)"
+              (mouseenter)="showTip($event, tipText(item))"
+              (mousemove)="moveTip($event)"
+              (mouseleave)="hideTip()">
+              <span class="swatch" [style.background]="appColor(i)"></span>
+              <span class="bar-label">{{ item.name }}</span>
+              <span class="bar-count">{{ item.count }} · {{ typeShare(item.count) }}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+      <ng-template #emptyDonut><p class="muted">{{ t('noTypes') }}</p></ng-template>
+    </article>
+  </section>
+
+  <section class="card" id="app-detail" *ngIf="selectedApp">
+    <div class="heading-row">
+      <h2>{{ t('applicationHeading') }} · {{ selectedApp.name }}</h2>
+      <span class="spacer"></span>
+      <button class="btn-outline small" type="button" (click)="resetFilters()">{{ t('clear') }}</button>
+    </div>
+    <div class="kpis">
+      <article class="kpi">
+        <span class="kpi-label">{{ t('events') }}</span>
+        <span class="kpi-value">{{ selectedApp.count }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">{{ t('share') }}</span>
+        <span class="kpi-value">{{ appShare(selectedApp.count) }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">{{ t('inTable') }}</span>
+        <span class="kpi-value">{{ tableTotal }}</span>
+      </article>
+    </div>
+    <h2>{{ t('typesInApp') }}</h2>
+    <div class="bars" *ngIf="appTypes().length; else emptyAppTypes">
+      <button class="bar-row" type="button" *ngFor="let item of appTypes()" (click)="filterType(item.name)">
+        <span class="bar-label">{{ item.name }}</span>
+        <span class="bar type" [style.width]="barWidth(item.count, appTypes())"></span>
+        <span class="bar-count">{{ item.count }}</span>
+      </button>
+    </div>
+    <ng-template #emptyAppTypes><p class="muted">{{ t('noMatch') }}</p></ng-template>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <h2>{{ t('byModule') }}</h2>
+      <p class="muted hint">{{ t('clickFilter') }}</p>
+      <div class="bars" *ngIf="byModule.length; else emptyModule">
+        <button class="bar-row" type="button" *ngFor="let item of byModule"
+          (click)="filterText(item.name)"
+          (mouseenter)="showTip($event, tipText(item))"
+          (mousemove)="moveTip($event)"
+          (mouseleave)="hideTip()">
+          <span class="bar-label">{{ item.name }}</span>
+          <span class="bar type" [style.width]="barWidth(item.count, byModule)"></span>
+          <span class="bar-count">{{ item.count }}</span>
+        </button>
+      </div>
+      <ng-template #emptyModule><p class="muted">{{ t('noModules') }}</p></ng-template>
+    </article>
+    <article class="card">
+      <h2>{{ t('byEventName') }}</h2>
+      <p class="muted hint">{{ t('clickFilter') }}</p>
+      <div class="bars" *ngIf="byEventName.length; else emptyName">
+        <button class="bar-row" type="button" *ngFor="let item of byEventName"
+          (click)="filterText(item.name)"
+          (mouseenter)="showTip($event, tipText(item))"
+          (mousemove)="moveTip($event)"
+          (mouseleave)="hideTip()">
+          <span class="bar-label">{{ item.name }}</span>
+          <span class="bar app" [style.width]="barWidth(item.count, byEventName)"></span>
+          <span class="bar-count">{{ item.count }}</span>
+        </button>
+      </div>
+      <ng-template #emptyName><p class="muted">{{ t('noNames') }}</p></ng-template>
+    </article>
+  </section>
+
+  <section class="card" id="events">
+    <div class="heading-row table-tools">
+      <h2>{{ t('latestEvents') }} <span *ngIf="applicationId">· {{ applicationId }}</span></h2>
+      <span class="spacer"></span>
+      <label class="table-search">{{ t('search') }}
+        <input #searchBox type="search" [(ngModel)]="q" maxlength="64" (ngModelChange)="onQueryInput()" (keyup.enter)="applyQuery()"
+          [placeholder]="t('searchPh')" />
+      </label>
+      <label class="table-size">{{ t('rows') }}
+        <select [(ngModel)]="size" (ngModelChange)="onSizeChange()">
+          <option *ngFor="let n of pageSizes" [ngValue]="n">{{ n }}</option>
+        </select>
+      </label>
+      <div class="tool-group">
+        <button class="btn-outline small" type="button" (click)="toggleUtc()">{{ useUtc ? t('utc') : t('local') }}</button>
+        <button class="btn-outline small" type="button" (click)="toggleCompact()">{{ compact ? t('comfortable') : t('compact') }}</button>
+        <div class="col-wrap">
+          <button class="btn-outline small" type="button" (click)="toggleColMenu($event)">{{ t('columns') }}</button>
+          <div class="col-menu" *ngIf="colMenu" (click)="$event.stopPropagation()">
+            <label *ngFor="let c of cols">
+              <input type="checkbox" [checked]="c.on" (change)="toggleCol(c.id)" /> {{ t(c.labelKey) }}
+            </label>
+          </div>
+        </div>
+        <div class="col-wrap">
+          <button class="btn-outline small" type="button" (click)="toggleExportMenu($event)" [disabled]="exporting">
+            {{ exporting ? t('exporting') : t('export') }}
+          </button>
+          <div class="col-menu export-menu" *ngIf="exportMenu" (click)="$event.stopPropagation()">
+            <p class="muted hint">{{ t('exportAllHint') }}</p>
+            <button type="button" (click)="exportAll('csv')">{{ t('exportAllCsv') }}</button>
+            <button type="button" (click)="exportAll('json')">{{ t('exportAllJson') }}</button>
+            <button type="button" (click)="exportAll('txt')">{{ t('exportAllTxt') }}</button>
+            <hr />
+            <p class="muted hint">{{ t('exportHint') }}</p>
+            <button type="button" (click)="exportCsv()">{{ t('exportPageCsv') }}</button>
+            <button type="button" (click)="exportJson()">{{ t('exportPageJson') }}</button>
+            <button type="button" (click)="printPdf()">{{ t('exportPdf') }}</button>
+          </div>
+        </div>
+      </div>
+      <span class="muted">{{ t('page') }} {{ page + 1 }} {{ t('of') }} {{ pageCount }} · {{ tableTotal }}</span>
+      <button class="btn-outline small" type="button" (click)="firstPage()" [disabled]="page === 0">{{ t('first') }}</button>
+      <button class="btn-outline small" type="button" (click)="prevPage()" [disabled]="page === 0">{{ t('prev') }}</button>
+      <button class="btn-outline small" type="button" (click)="nextPage()" [disabled]="(page + 1) * size >= tableTotal">{{ t('next') }}</button>
+      <button class="btn-outline small" type="button" (click)="lastPage()" [disabled]="(page + 1) * size >= tableTotal">{{ t('last') }}</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th *ngIf="colOn('time')" class="sticky-col">{{ t('time') }}</th>
+            <th *ngIf="colOn('type')">{{ t('type') }}</th>
+            <th *ngIf="colOn('event')">{{ t('event') }}</th>
+            <th *ngIf="colOn('eventId')">{{ t('eventId') }}</th>
+            <th *ngIf="colOn('app')">{{ t('app') }}</th>
+            <th *ngIf="colOn('module')">{{ t('module') }}</th>
+            <th *ngIf="colOn('user')">{{ t('user') }}</th>
+            <th *ngIf="colOn('host')">{{ t('host') }}</th>
+            <th *ngIf="colOn('ref')">{{ t('ref') }}</th>
+            <th *ngIf="colOn('description')">{{ t('description') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let e of events" [id]="'row-' + e.logId" (click)="selectEvent(e)" [class.selected]="selected?.logId === e.logId"
+            [attr.aria-selected]="selected?.logId === e.logId">
+            <td *ngIf="colOn('time')" class="sticky-col">
+              <span class="rel">{{ relativeTime(e.logDtimes) }}</span>
+              <span class="abs muted">{{ formatTime(e.logDtimes) }}</span>
+            </td>
+            <td *ngIf="colOn('type')"><span class="badge" [ngClass]="typeKind(e.eventType)">{{ e.eventType }}</span></td>
+            <td *ngIf="colOn('event')">{{ e.eventName }}</td>
+            <td *ngIf="colOn('eventId')">{{ e.eventId }}</td>
+            <td *ngIf="colOn('app')">{{ e.applicationName || e.applicationId }}</td>
+            <td *ngIf="colOn('module')">{{ e.moduleName }}</td>
+            <td *ngIf="colOn('user')">{{ userLabel(e) }}</td>
+            <td *ngIf="colOn('host')">{{ e.hostName }}</td>
+            <td *ngIf="colOn('ref')">{{ e.refId }}</td>
+            <td *ngIf="colOn('description')">{{ e.description }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="muted" *ngIf="!events.length">{{ q.trim() ? t('noMatch') : t('noEvents') }}</p>
+    </div>
+  </section>
+  </ng-container>
+</main>
+
+<aside class="drawer" *ngIf="selected" role="dialog" [attr.aria-label]="t('eventDetail')" (click)="$event.stopPropagation()">
+  <div class="heading-row">
+    <h2>{{ t('eventDetail') }}</h2>
+    <span class="spacer"></span>
+    <button class="btn-outline small" type="button" (click)="copyLogId()">{{ copied === 'id' ? t('copied') : t('copyId') }}</button>
+    <button class="btn-outline small" type="button" (click)="copyJson()">{{ copied === 'json' ? t('copied') : t('copyJson') }}</button>
+    <button class="btn-outline small" type="button" (click)="closeDetail()">{{ t('close') }}</button>
+  </div>
+  <dl>
+        <dt>log_id</dt><dd class="mono ltr">{{ display(selected.logId) }}</dd>
+    <dt>log_dtimes</dt><dd>{{ formatTime(selected.logDtimes) || '—' }}</dd>
+    <dt>action_dtimes</dt><dd>{{ formatTime(selected.actionDtimes) || '—' }}</dd>
+    <dt>log_desc</dt><dd class="wrap">{{ display(selected.description) }}</dd>
+    <dt>event_id</dt><dd>{{ display(selected.eventId) }}</dd>
+    <dt>event_type</dt><dd>{{ display(selected.eventType) }}</dd>
+    <dt>event_name</dt><dd>{{ display(selected.eventName) }}</dd>
+    <dt>host_name</dt><dd>{{ display(selected.hostName) }}</dd>
+    <dt>host_ip</dt><dd>{{ display(selected.hostIp) }}</dd>
+    <dt>session_user_id</dt><dd>{{ display(selected.sessionUserId) }}</dd>
+    <dt>session_user_name</dt><dd>{{ display(selected.sessionUserName) }}</dd>
+    <dt>app_id</dt><dd>{{ display(selected.applicationId) }}</dd>
+    <dt>app_name</dt><dd>{{ display(selected.applicationName) }}</dd>
+    <dt>module_id</dt><dd>{{ display(selected.moduleId) }}</dd>
+    <dt>module_name</dt><dd>{{ display(selected.moduleName) }}</dd>
+    <dt>ref_id</dt><dd>{{ display(selected.refId) }}</dd>
+    <dt>ref_id_type</dt><dd>{{ display(selected.refIdType) }}</dd>
+    <dt>cr_by</dt><dd>{{ display(selected.createdBy) }}</dd>
+  </dl>
+</aside>
+<div class="drawer-scrim" *ngIf="selected" (click)="closeDetail()"></div>
+
+<div class="chart-tip" *ngIf="tip" [style.left.px]="tipX" [style.top.px]="tipY">{{ tip }}</div>
+
+<footer class="main-footer">
+  <p>
+    <img src="assets/mosip-logo-black.png" alt="MOSIP logo" class="footer-logo" />
+    <span class="version-txt"><strong>Audit Manager UI version: {{ appVersion }}</strong></span>
+  </p>
+</footer>

@@ -38,6 +38,10 @@ function installing_auditmanager() {
   echo Installing auditmanager
   helm -n $NS install auditmanager mosip/auditmanager --version $CHART_VERSION $ENABLE_INSECURE
 
+  echo Installing auditmanager-ui
+  SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+  "$SCRIPT_DIR/auditmanager-ui/install.sh"
+
   kubectl -n $NS  get deploy -o name |  xargs -n1 -t  kubectl -n $NS rollout status
 
   echo Installed auditmanager services

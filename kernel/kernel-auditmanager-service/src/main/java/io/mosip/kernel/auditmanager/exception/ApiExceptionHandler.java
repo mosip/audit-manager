@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -29,28 +30,30 @@ import io.mosip.kernel.core.util.EmptyCheckUtils;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * Class for handling API exceptions
- * 
+ * Maps validation, parse, and unexpected errors to MOSIP {@link ResponseWrapper}
+ * bodies. Jackson 2 {@link ObjectMapper} reads the cached request for id/version.
+ *
  * @author Dharmesh Khandelwal
  * @author Bal Vikash Sharma
  * @since 1.0.0
- *
  */
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "io.mosip.kernel.auditmanager")
 public class ApiExceptionHandler {
 
+	/** Separator between field name and Bean Validation message. */
 	private static final String WHITESPACE = " ";
 
+	/** Jackson 2 mapper (not tools.jackson). */
 	@Autowired
 	private ObjectMapper objectMapper;
 
 	/**
-	 * This method handle MethodArgumentNotValidException.
-	 * 
-	 * @param httpServletRequest the request
-	 * @param e                  the exception
-	 * @return the response entity.
-	 * @throws IOException the IO Exception
+	 * Bean Validation failures on {@code @Valid} request bodies (KER-AUD-001).
+	 *
+	 * @param httpServletRequest original request (for id/version)
+	 * @param e                  binding errors
+	 * @return HTTP 200 with errors array (MOSIP convention)
+	 * @throws IOException if the cached body cannot be parsed
 	 */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<ResponseWrapper<ServiceError>> methodArgumentNotValidException(
@@ -69,6 +72,14 @@ public class ApiExceptionHandler {
 
 	}
 
+	/**
+	 * Unreadable JSON, including bad {@code actionTimeStamp} (KER-AUD-002).
+	 *
+	 * @param httpServletRequest original request
+	 * @param e                  parse error
+	 * @return HTTP 200 with errors array
+	 * @throws IOException if the cached body cannot be parsed
+	 */
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<ResponseWrapper<ServiceError>> onHttpMessageNotReadable(HttpServletRequest httpServletRequest,
 			final HttpMessageNotReadableException e) throws IOException {
@@ -79,6 +90,33 @@ public class ApiExceptionHandler {
 		return new ResponseEntity<>(responseWrapper, HttpStatus.OK);
 	}
 
+	/**
+	 * Preserves {@link ResponseStatusException} HTTP status (export format, missing
+	 * log id, bad time window).
+	 *
+	 * @param httpServletRequest original request
+	 * @param e                  status exception
+	 * @return MOSIP wrapper with the original status
+	 * @throws IOException if the cached body cannot be parsed
+	 */
+	@ExceptionHandler(ResponseStatusException.class)
+	public ResponseEntity<ResponseWrapper<ServiceError>> responseStatus(HttpServletRequest httpServletRequest,
+			ResponseStatusException e) throws IOException {
+		ResponseWrapper<ServiceError> responseWrapper = setErrors(httpServletRequest);
+		String message = e.getReason() == null ? e.getMessage() : e.getReason();
+		responseWrapper.getErrors().add(new ServiceError(AuditErrorCode.INVALIDFORMAT.getErrorCode(), message));
+		ExceptionUtils.logRootCause(e);
+		return new ResponseEntity<>(responseWrapper, HttpStatus.valueOf(e.getStatusCode().value()));
+	}
+
+	/**
+	 * Catch-all mapped to KER-AUD-500.
+	 *
+	 * @param httpServletRequest original request
+	 * @param e                  unexpected error
+	 * @return HTTP 500 with errors array
+	 * @throws IOException if the cached body cannot be parsed
+	 */
 	@ExceptionHandler(value = { Exception.class, RuntimeException.class })
 	public ResponseEntity<ResponseWrapper<ServiceError>> defaultErrorHandler(HttpServletRequest httpServletRequest,
 			Exception e) throws IOException {
@@ -89,6 +127,13 @@ public class ApiExceptionHandler {
 		return new ResponseEntity<>(responseWrapper, HttpStatus.INTERNAL_SERVER_ERROR);
 	}
 
+	/**
+	 * Copies {@code id} and {@code version} from the cached JSON body when present.
+	 *
+	 * @param httpServletRequest request, possibly a {@link ContentCachingRequestWrapper}
+	 * @return wrapper with UTC {@code responsetime}
+	 * @throws IOException if Jackson cannot parse the body
+	 */
 	private ResponseWrapper<ServiceError> setErrors(HttpServletRequest httpServletRequest) throws IOException {
 		ResponseWrapper<ServiceError> responseWrapper = new ResponseWrapper<>();
 		responseWrapper.setResponsetime(LocalDateTime.now(ZoneId.of("UTC")));

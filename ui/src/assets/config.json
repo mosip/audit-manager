@@ -1,0 +1,10 @@
+{
+  "primaryLangCode": "eng",
+  "baseUrl": "",
+  "adminUrl": "/audit-manager-ui/",
+  "validateToken": "auditmanager/authorize/admin/validateToken",
+  "login": "auditmanager/login/",
+  "logout": "auditmanager/logout/user",
+  "BASE_URL": "",
+  "AUDIT_URL": "/v1/auditmanager/"
+}

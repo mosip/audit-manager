@@ -10,33 +10,31 @@ import io.mosip.kernel.auditmanager.service.AuditManagerService;
 import io.mosip.kernel.core.auditmanager.spi.AuditHandler;
 
 /**
- * AuditManager service implementation with function to add new {@link Audit}
- * 
+ * Default {@link AuditManagerService}: copies handler success into
+ * {@link AuditResponseDto}.
+ *
  * @author Dharmesh Khandelwal
  * @since 1.0.0
- *
  */
 @Service
 public class AuditManagerServiceImpl implements AuditManagerService {
 
 	/**
-	 * Field for audit handler
+	 * JDBC {@code AuditHandlerImpl}, or {@code KafkaAuditHandler} when Kafka is on.
 	 */
 	@Autowired
 	private AuditHandler<AuditRequestDto> auditHandler;
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see
-	 * io.mosip.kernel.core.audit.service.impl.AuditManagerService#addAudit(org.
-	 * mosip.kernel.core.audit.dto.AuditRequestDto)
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param auditRequestDto POST /audits payload
+	 * @return DTO whose {@code status} mirrors {@link AuditHandler#addAudit}
 	 */
 	@Override
 	public AuditResponseDto addAudit(AuditRequestDto auditRequestDto) {
 		AuditResponseDto auditResponseDto = new AuditResponseDto();
-		auditHandler.addAudit(auditRequestDto);
-		auditResponseDto.setStatus(true);
+		auditResponseDto.setStatus(auditHandler.addAudit(auditRequestDto));
 		return auditResponseDto;
 	}
 

@@ -1,0 +1,17 @@
+{
+  "id": "mosip.kernel.auditmanager.addAudit",
+  "version": "1.0",
+  "requesttime": "2026-12-14T10:00:00.000Z",
+  "request": {
+    "eventId": "KER-AUD-KAFKA",
+    "eventName": "KafkaSmoke",
+    "eventType": "SYSTEM",
+    "actionTimeStamp": "2026-12-14T10:00:00.000Z",
+    "hostName": "local",
+    "hostIp": "127.0.0.1",
+    "applicationId": "audit",
+    "applicationName": "AuditManager",
+    "sessionUserId": "smoke",
+    "createdBy": "local-dev-setup"
+  }
+}

@@ -1,0 +1,338 @@
+{
+  "info": {
+    "name": "MOSIP Audit Manager (Local)",
+    "description": "Local-dev collection for kernel-auditmanager-service.\n\nSetup:\n1. Import this collection + environment `Audit-Manager-Local`.\n2. From kernel/local-dev-setup: `run-local.bat start` (JDBC) or `up` then `set MOSIP_AUDIT_KAFKA_ENABLED=true` and `start`.\n3. No Authorize token (`@PreAuthorize` is commented).\n\nPOST /audits is frozen. Search from/to are server-local LocalDateTime on log_dtimes (no Z). actionTimeStamp on POST is UTC yyyy-MM-dd'T'HH:mm:ss.SSS'Z'.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8081/v1/auditmanager" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = new Date();",
+          "const pad = (n, w) => String(n).padStart(w || 2, '0');",
+          "function utcStamp(d) {",
+          "  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate())",
+          "    + 'T' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds())",
+          "    + '.' + pad(d.getUTCMilliseconds(), 3) + 'Z';",
+          "}",
+          "function localStamp(d) {",
+          "  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())",
+          "    + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());",
+          "}",
+          "pm.collectionVariables.set('utcNow', utcStamp(now));",
+          "pm.collectionVariables.set('fromLocal', localStamp(new Date(now.getTime() - 60 * 60 * 1000)));",
+          "pm.collectionVariables.set('toLocal', localStamp(new Date(now.getTime() + 5 * 60 * 1000)));",
+          "pm.collectionVariables.set('dayFrom', localStamp(now).slice(0, 10) + 'T00:00:00');",
+          "pm.collectionVariables.set('dayTo', localStamp(new Date(now.getTime() + 24 * 60 * 60 * 1000)).slice(0, 10) + 'T00:00:00');"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health",
+      "item": [
+        {
+          "name": "Actuator health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        },
+        {
+          "name": "OpenAPI JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('openapi', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().openapi).to.be.ok; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Swagger UI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('swagger ui', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/swagger-ui/index.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - POST /audits (frozen)",
+      "item": [
+        {
+          "name": "Add audit (happy)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status true', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.response.status).to.eql(true);",
+                  "  pm.expect(body.errors === null || body.errors.length === 0).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"mosip.kernel.auditmanager.addAudit\",\n  \"version\": \"1.0\",\n  \"requesttime\": \"{{utcNow}}\",\n  \"request\": {\n    \"eventId\": \"KER-AUD-POSTMAN\",\n    \"eventName\": \"PostmanAddAudit\",\n    \"eventType\": \"SYSTEM\",\n    \"actionTimeStamp\": \"{{utcNow}}\",\n    \"hostName\": \"local\",\n    \"hostIp\": \"127.0.0.1\",\n    \"applicationId\": \"{{applicationId}}\",\n    \"applicationName\": \"AuditManager\",\n    \"sessionUserId\": \"postman\",\n    \"sessionUserName\": \"local-tester\",\n    \"moduleId\": \"AUD\",\n    \"moduleName\": \"postman\",\n    \"createdBy\": \"local-dev-setup\",\n    \"description\": \"Postman happy path\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/audits"
+          }
+        },
+        {
+          "name": "Add audit (prereg USER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status true', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().response.status).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"mosip.kernel.auditmanager.addAudit\",\n  \"version\": \"1.0\",\n  \"requesttime\": \"{{utcNow}}\",\n  \"request\": {\n    \"eventId\": \"PRE-REG-001\",\n    \"eventName\": \"CreateApplication\",\n    \"eventType\": \"USER\",\n    \"actionTimeStamp\": \"{{utcNow}}\",\n    \"hostName\": \"local\",\n    \"hostIp\": \"127.0.0.1\",\n    \"applicationId\": \"prereg\",\n    \"applicationName\": \"PreRegistration\",\n    \"sessionUserId\": \"postman\",\n    \"createdBy\": \"local-dev-setup\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/audits"
+          }
+        },
+        {
+          "name": "Add audit (ida AUTH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status true', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().response.status).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"mosip.kernel.auditmanager.addAudit\",\n  \"version\": \"1.0\",\n  \"requesttime\": \"{{utcNow}}\",\n  \"request\": {\n    \"eventId\": \"IDA-AUTH-001\",\n    \"eventName\": \"Authenticate\",\n    \"eventType\": \"AUTH\",\n    \"actionTimeStamp\": \"{{utcNow}}\",\n    \"hostName\": \"local\",\n    \"hostIp\": \"127.0.0.1\",\n    \"applicationId\": \"ida\",\n    \"applicationName\": \"IdAuthentication\",\n    \"sessionUserId\": \"postman\",\n    \"createdBy\": \"local-dev-setup\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/audits"
+          }
+        },
+        {
+          "name": "Add audit (bad actionTimeStamp KER-AUD-002)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('validation error', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400, 500]);",
+                  "  const errors = body.errors || [];",
+                  "  const msg = JSON.stringify(body);",
+                  "  pm.expect(msg.indexOf('KER-AUD-002') >= 0 || errors.length > 0 || pm.response.code >= 400).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"mosip.kernel.auditmanager.addAudit\",\n  \"version\": \"1.0\",\n  \"requesttime\": \"{{utcNow}}\",\n  \"request\": {\n    \"eventId\": \"KER-AUD-BADTS\",\n    \"eventName\": \"BadTimestamp\",\n    \"eventType\": \"SYSTEM\",\n    \"actionTimeStamp\": \"14-12-2026 10:00:00\",\n    \"hostName\": \"local\",\n    \"hostIp\": \"127.0.0.1\",\n    \"applicationId\": \"audit\",\n    \"applicationName\": \"AuditManager\",\n    \"sessionUserId\": \"postman\",\n    \"createdBy\": \"local-dev-setup\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/audits"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Search",
+      "item": [
+        {
+          "name": "Search last hour (local log_dtimes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('search ok', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const r = pm.response.json().response;",
+                  "  pm.expect(r.total).to.be.at.least(0);",
+                  "  pm.expect(r.events).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audits/search?from={{fromLocal}}&to={{toLocal}}&page=0&size=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["audits", "search"],
+              "query": [
+                { "key": "from", "value": "{{fromLocal}}" },
+                { "key": "to", "value": "{{toLocal}}" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search today",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('search today', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/audits/search?from={{dayFrom}}&to={{dayTo}}&page=0&size=50"
+          }
+        },
+        {
+          "name": "Search by applicationId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/audits/search?from={{dayFrom}}&to={{dayTo}}&applicationId={{applicationId}}&page=0&size=50"
+          }
+        },
+        {
+          "name": "Search by eventType",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/audits/search?from={{dayFrom}}&to={{dayTo}}&eventType={{eventType}}&page=0&size=50"
+          }
+        },
+        {
+          "name": "Search missing from (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('from required', function () { pm.expect(pm.response.code).to.be.oneOf([400, 500]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/audits/search?to={{toLocal}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Stats",
+      "item": [
+        {
+          "name": "Stats last hour",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('stats ok', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const r = pm.response.json().response;",
+                  "  pm.expect(r).to.have.property('total');",
+                  "  pm.expect(r.byType || r.byEventType || r).to.be.ok;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/audits/stats?from={{fromLocal}}&to={{toLocal}}"
+          }
+        },
+        {
+          "name": "Stats today",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/audits/stats?from={{dayFrom}}&to={{dayTo}}"
+          }
+        }
+      ]
+    }
+  ]
+}

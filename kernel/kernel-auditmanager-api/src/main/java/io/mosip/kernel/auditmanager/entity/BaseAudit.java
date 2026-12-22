@@ -10,11 +10,10 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 /**
- * Base class for {@link Audit} with {@link #uuid} and {@link #createdAt}
- * 
+ * Shared primary key and insert timestamp for {@link Audit}.
+ *
  * @author Dharmesh Khandelwal
  * @since 1.0.0
- *
  */
 @Data
 @AllArgsConstructor
@@ -22,17 +21,21 @@ import lombok.Data;
 public class BaseAudit {
 
 	/**
-	 * Field for immutable universally unique identifier (UUID)
+	 * Immutable UUID stored as {@code log_id} (primary key on {@code app_audit_log}).
 	 */
 	@Id
 	@Column(name = "log_id", nullable = false, updatable = false)
 	private String uuid;
 
+	/**
+	 * Server insert time stored as {@code log_dtimes}. Search/stats use this column,
+	 * not {@code action_dtimes}.
+	 */
 	@Column(name = "log_dtimes", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
 	/**
-	 * Constructor to initialize {@link BaseAudit} with uuid and timestamp
+	 * Assigns a random UUID and {@link LocalDateTime#now()} at construction.
 	 */
 	public BaseAudit() {
 		uuid = UUID.randomUUID().toString();

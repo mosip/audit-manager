@@ -23,9 +23,16 @@ local.properties
 .DS_Store
 test.txt
 .idea/
-.settings/
+.local/
+**/.local/
+kernel/**/.local/
+*/.classpath
+*/.project
+*/.settings/
 .sonarlint/
 .recommenders/
 /.recommenders/
 **/*.iml
 .vscode
+/.metadata/
+.mvn/
