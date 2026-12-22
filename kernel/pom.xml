@@ -20,7 +20,7 @@
 
 	<groupId>io.mosip.kernel</groupId>
 	<artifactId>audit-manager</artifactId>
-	<version>1.4.1-SNAPSHOT</version>
+	<version>1.4.0-SNAPSHOT</version>
 	<packaging>pom</packaging>
 
 	<name>audit-manager</name>
@@ -102,9 +102,9 @@
 
 		<!-- ── MOSIP (external — no kernel-bom) ─────────────────────────────── -->
 		<!-- commons/kernel must be installed locally for these SNAPSHOTs (aligned with bio-utils). -->
-		<kernel.core.version>1.4.1-SNAPSHOT</kernel.core.version>
-		<kernel.auth.adapter.version>1.4.1-SNAPSHOT</kernel.auth.adapter.version>
-		<kernel.authcodeflowproxy.version>1.4.1-SNAPSHOT</kernel.authcodeflowproxy.version>
+		<kernel.core.version>1.4.0-SNAPSHOT</kernel.core.version>
+		<kernel.auth.adapter.version>1.4.0-SNAPSHOT</kernel.auth.adapter.version>
+		<kernel.authcodeflowproxy.version>1.4.0-SNAPSHOT</kernel.authcodeflowproxy.version>
 		<!-- Sibling API version follows this reactor -->
 		<kernel.audit.api.version>${project.version}</kernel.audit.api.version>
 	</properties>
