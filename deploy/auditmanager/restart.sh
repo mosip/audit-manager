@@ -1,5 +1,6 @@
 #!/bin/bash
-# Restart the auditmanager services
+# Restart the auditmanager service
+## Usage: ./restart.sh [kubeconfig]
 
 if [ $# -ge 1 ] ; then
   export KUBECONFIG=$1
@@ -7,11 +8,10 @@ fi
 
 function Restarting_auditmanager() {
   NS=kernel
-  kubectl -n $NS rollout restart deploy
+  kubectl -n $NS rollout restart deploy/auditmanager
+  kubectl -n $NS rollout status deploy/auditmanager
 
-  kubectl -n $NS  get deploy -o name |  xargs -n1 -t  kubectl -n $NS rollout status
-
-  echo Restarted auditmanager services
+  echo Restarted auditmanager
   return 0
 }
 

@@ -227,7 +227,7 @@ docker build -t kernel-auditmanager-service .
 # or from kernel/local-dev-setup: run-local.bat docker / ./run-local.sh docker
 ```
 
-Helm: [`helm/auditmanager/`](helm/auditmanager/) (service) and [`helm/auditmanager-ui/`](helm/auditmanager-ui/) (dashboard, nginx **8080**, cluster Service 80 → 8080). Install helper: [`deploy/install.sh`](deploy/) also installs the UI (`deploy/auditmanager-ui/`). Cluster URL: `/audit-manager-ui/`.
+Helm: [`helm/auditmanager/`](helm/auditmanager/) (service) and [`helm/auditmanager-ui/`](helm/auditmanager-ui/) (dashboard, nginx **8080**, cluster Service 80 → 8080). Install helper: [`deploy/install.sh`](deploy/) installs both; each component's own scripts are in [`deploy/auditmanager/`](deploy/auditmanager/) and [`deploy/auditmanager-ui/`](deploy/auditmanager-ui/). Cluster URL: `/audit-manager-ui/`.
 
 Runtime env (container): `active_profile_env`, `spring_config_label_env`, `spring_config_url_env`, `loader_path_env` (optional extras). `kernel-auth-adapter` is bundled in the Boot fat JAR from Maven (no `configure_start.sh` / `iam_adapter_url_env` wget).
 
