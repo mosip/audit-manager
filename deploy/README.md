@@ -3,12 +3,20 @@
 ## Overview
 Refer [Commons](https://docs.mosip.io/1.2.0/modules/commons).
 
+One folder per component, matching [`helm/`](../helm):
+
+| Component | Scripts |
+| --- | --- |
+| Audit manager service | [`auditmanager/`](auditmanager/) |
+| Audit manager dashboard | [`auditmanager-ui/`](auditmanager-ui/) |
+
+`copy_cm.sh` is a shared helper called by the component install scripts.
+
 ## Install 
 ```
-./install.sh
+./install.sh [kubeconfig]
 ```
-Installs `auditmanager` and `auditmanager-ui`. UI only: [`auditmanager-ui/install.sh`](auditmanager-ui/install.sh). Dashboard: `https://<mosip-api-internal-host>/audit-manager-ui/`.
-* During the execution of the `install.sh` script, a prompt appears requesting information regarding the presence of a public domain and a valid SSL certificate on the server.
-* If the server lacks a public domain and a valid SSL certificate, it is advisable to select the `n` option. Opting it will enable the `init-container` with an `emptyDir` volume and include it in the deployment process.
-* The init-container will proceed to download the server's self-signed SSL certificate and mount it to the specified location within the container's Java keystore (i.e., `cacerts`) file.
-* This particular functionality caters to scenarios where the script needs to be employed on a server utilizing self-signed SSL certificates.
+Installs `auditmanager`, then `auditmanager-ui`. To install only one, run the `install.sh` in its folder. Dashboard: `https://<mosip-api-internal-host>/audit-manager-ui/`.
+
+## Uninstall and restart
+Run `delete.sh` or `restart.sh` in the component's folder.

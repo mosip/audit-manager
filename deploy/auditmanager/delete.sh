@@ -1,5 +1,5 @@
 #!/bin/bash
-# Uninstalls auditmanager helm charts 
+# Uninstalls auditmanager helm chart
 ## Usage: ./delete.sh [kubeconfig]
 
 if [ $# -ge 1 ] ; then
@@ -9,10 +9,9 @@ fi
 function deleting_auditmanager() {
   NS=kernel
   while true; do
-      read -p "Are you sure you want to delete auditmanager helm charts?(Y/n) " yn
+      read -p "Are you sure you want to delete auditmanager helm chart?(Y/n) " yn
       if [ $yn = "Y" ]
         then
-          helm -n $NS delete auditmanager-ui || true
           helm -n $NS delete auditmanager
           break
         else
